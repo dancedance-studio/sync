@@ -1,7 +1,7 @@
 {
   "name": "@dancedance/desktop",
   "productName": "superstep Sync",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "description": "superstep Sync for Windows: your library's songs in your own StepMania, lined up with your own music.",
   "license": "Apache-2.0",
