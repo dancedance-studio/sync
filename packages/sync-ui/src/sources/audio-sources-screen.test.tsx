@@ -36,7 +36,7 @@ describe('AudioSourcesScreen', () => {
   it('is “Music & addons”, with the agent row above the addons and square yellow addon tiles', () => {
     renderAudioSources();
     expect(screen.getByRole('heading', { name: 'Music & addons' })).toBeDefined();
-    expect(screen.getByText('Where Sync finds each song’s music. dancedance.studio never sends anyone music.')).toBeDefined();
+    expect(screen.getByText('Where Sync finds each song’s music. superstep never sends anyone music.')).toBeDefined();
     expect(screen.getByText('Build your own addon')).toBeDefined();
     expect(screen.getByText('One AI prompt builds yours')).toBeDefined();
     expect(screen.getByRole('button', { name: 'Copy for your agent' })).toBeDefined();

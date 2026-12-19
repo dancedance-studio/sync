@@ -12,7 +12,7 @@ function applyWith(copy: SyncCopy, shouldStart: boolean): { command: string | nu
 }
 
 describe('start with Windows', () => {
-  it('starts the installed app itself, under the app’s name', () => {
+  it('starts the installed app itself, under the app’s product name', () => {
     expect(applyWith(INSTALLED, true)).toEqual({ command: `"${INSTALLED.programPath}"`, written: [{ openAtLogin: true, name: 'dancedance.studio Sync' }] });
   });
 

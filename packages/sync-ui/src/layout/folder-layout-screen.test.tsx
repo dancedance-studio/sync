@@ -114,6 +114,6 @@ describe('FolderLayoutScreen', () => {
 
   it('says GREAT after a move', () => {
     renderFolderLayout({ lastMove: { layout: 'by-artist', movedSongCount: 11 } });
-    expect(screen.getByRole('status').textContent).toContain('Moved 11 dancedance.studio songs into “By artist”.');
+    expect(screen.getByRole('status').textContent).toContain('Moved 11 superstep songs into “By artist”.');
   });
 });

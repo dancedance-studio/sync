@@ -15,14 +15,14 @@ export const VIDEO_BASE_NAME = 'video';
 export const TEMPORARY_FOLDER_PREFIX = '.dancedance-new-';
 const NEW_FILE_SUFFIX = '.dancedance-new';
 
-/** A song's files on dancedance.studio, for one chart version. */
+/** A song's files on superstep, for one chart version. */
 export interface SongFiles {
   sscText: string;
   /** Banner, background, jacket: the names the song file refers to. */
   images: readonly { fileName: string; bytes: Uint8Array }[];
 }
 
-/** Where song files come from: the dancedance.studio API client (task 9) implements this. */
+/** Where song files come from: the superstep API client (task 9) implements this. */
 export interface LibraryFiles {
   fetchSongFiles(options: { librarySongId: string; chartVersion: string }): Promise<SongFiles>;
 }
@@ -113,7 +113,7 @@ async function fetchFiles({ dependencies, librarySongId, chartVersion }: { depen
   try {
     return await dependencies.libraryFiles.fetchSongFiles({ librarySongId, chartVersion });
   } catch (error) {
-    throw new SongWriteError({ failure: 'download-failed', message: 'The steps couldn’t be downloaded from dancedance.studio. Check your internet connection and sync again.', cause: error });
+    throw new SongWriteError({ failure: 'download-failed', message: 'The steps couldn’t be downloaded from superstep. Check your internet connection and sync again.', cause: error });
   }
 }
 

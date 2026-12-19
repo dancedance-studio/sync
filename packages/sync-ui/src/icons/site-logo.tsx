@@ -24,7 +24,7 @@ export interface SiteLogoProps {
 }
 
 /**
- * The dancedance.studio mark: four step arrows and two sparkles. Drawn inline so the components never load images;
+ * The superstep mark: four step arrows and two sparkles. Drawn inline so the components never load images;
  * the gradient ids are unique per copy, since a page can show the logo more than once.
  */
 export function SiteLogo({ size = 36, className }: SiteLogoProps): ReactElement {

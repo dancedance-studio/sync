@@ -1,9 +1,9 @@
 import { useState, type ReactElement } from 'react';
 import { ArrowReceptor } from '../icons/arrow-receptor';
 import { Icon } from '../icons/icon';
-import { SITE_NAME } from '../shared/brand-names';
+import { SITE_ADDRESS } from '../shared/brand-names';
 
-export const SYNC_ADDRESS = `${SITE_NAME}/sync`;
+export const SYNC_ADDRESS = `${SITE_ADDRESS}/sync`;
 
 export interface UnsupportedBrowserCardProps {
   desktopAppHref: string;

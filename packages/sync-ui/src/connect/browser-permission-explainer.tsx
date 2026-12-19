@@ -1,7 +1,7 @@
 import type { ReactElement } from 'react';
 import { ArrowReceptor } from '../icons/arrow-receptor';
 import { Icon } from '../icons/icon';
-import { SITE_NAME } from '../shared/brand-names';
+import { SITE_ADDRESS } from '../shared/brand-names';
 import { ConnectStepNumber } from './connect-heading';
 
 /**
@@ -16,9 +16,9 @@ export function BrowserPermissionExplainer(): ReactElement {
       <span className="sv-sync-connect-hint">Your browser asks once, and again after a restart.</span>
       <div className="sv-sync-browser-prompt-frame" role="img" aria-label="Example of the browser asking for permission, with the Allow button highlighted">
         <div className="sv-sync-browser-prompt" aria-hidden="true">
-          <div className="sv-sync-browser-prompt-bar"><Icon name="lock" size={11} strokeWidth={2.4} />{SITE_NAME}</div>
-          <div className="sv-sync-browser-prompt-title"><span className="sv-sync-browser-prompt-logo"><ArrowReceptor size={16} /></span>Let {SITE_NAME} edit files?</div>
-          <div className="sv-sync-browser-prompt-body">{SITE_NAME} will be able to edit files in <b>Songs</b> until you close all tabs for this site.</div>
+          <div className="sv-sync-browser-prompt-bar"><Icon name="lock" size={11} strokeWidth={2.4} />{SITE_ADDRESS}</div>
+          <div className="sv-sync-browser-prompt-title"><span className="sv-sync-browser-prompt-logo"><ArrowReceptor size={16} /></span>Let {SITE_ADDRESS} edit files?</div>
+          <div className="sv-sync-browser-prompt-body">{SITE_ADDRESS} will be able to edit files in <b>Songs</b> until you close all tabs for this site.</div>
           <div className="sv-sync-browser-prompt-buttons"><span>Cancel</span><span className="sv-sync-browser-prompt-allow">Allow<span className="sv-sync-browser-prompt-pointer"><ArrowReceptor direction="up" size={24} />CLICK ALLOW</span></span></div>
         </div>
       </div>

@@ -4,7 +4,7 @@ import { checkSongInstall, getPlainReasonOrNull, type SongInstallCheck, type Son
 const ADDON_RETRY_MILLISECONDS = 15_000;
 /** The site ends an install job 10 minutes after it made it; Sync answers well before that. */
 const MAX_INSTALL_MILLISECONDS = 8 * 60_000;
-const NO_GAME_REASON = 'Sync has no game folder yet. Open dancedance.studio Sync and choose your game.';
+const NO_GAME_REASON = 'Sync has no game folder yet. Open superstep Sync and choose your game.';
 const GAME_RUNNING_REASON = 'StepMania is running. Close it so Sync can add the song, then try again.';
 const SYNC_STOPPED_REASON = 'Sync couldn’t finish a sync. Try again in a minute.';
 

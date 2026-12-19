@@ -118,14 +118,14 @@ describe('installSongForSite', () => {
   it('says why without a game folder, while StepMania runs, and when the sync stopped', async () => {
     const noGame = new FakeApp();
     noGame.hasGameFolder = false;
-    expect(await noGame.install()).toEqual({ kind: 'failed', reason: 'Sync has no game folder yet. Open dancedance.studio Sync and choose your game.' });
+    expect(await noGame.install()).toEqual({ kind: 'failed', reason: 'Sync has no game folder yet. Open superstep Sync and choose your game.' });
     const gameRunning = new FakeApp();
     gameRunning.isStepManiaRunning = true;
     expect(await gameRunning.install()).toEqual({ kind: 'failed', reason: 'StepMania is running. Close it so Sync can add the song, then try again.' });
     expect(gameRunning.syncCount).toBe(0);
     const stopped = new FakeApp();
-    stopped.problem = 'dancedance.studio answered with an error (503). Try again in a minute.';
-    expect(await stopped.install()).toEqual({ kind: 'failed', reason: 'dancedance.studio answered with an error (503). Try again in a minute.' });
+    stopped.problem = 'superstep answered with an error (503). Try again in a minute.';
+    expect(await stopped.install()).toEqual({ kind: 'failed', reason: 'superstep answered with an error (503). Try again in a minute.' });
     const stoppedWithoutProblem = new FakeApp();
     expect(await stoppedWithoutProblem.install()).toEqual({ kind: 'failed', reason: 'Sync couldn’t finish a sync. Try again in a minute.' });
   });

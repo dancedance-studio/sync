@@ -1,9 +1,9 @@
 ---
 name: make-an-addon
-description: Build a dancedance.studio Sync addon - a small web service that tells Sync where to find a song's music (and video), and can search for a song's versions. Use when someone wants to make, test or fix an addon for dancedance.studio Sync, or asks how addons work.
+description: Build a superstep Sync addon - a small web service that tells Sync where to find a song's music (and video), and can search for a song's versions. Use when someone wants to make, test or fix an addon for superstep Sync, or asks how addons work.
 ---
 
-# Make a dancedance.studio Sync addon
+# Make a superstep Sync addon
 
 An **addon** helps Sync find the music for a song in the player's library: a file on your server, a file on the
 player's own computer, or a page the player can open (a store). Sync calls it, checks what it gets, and does

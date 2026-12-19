@@ -562,7 +562,7 @@ export class SiteLinkJobs {
     if (state !== 'open') return `${state}, nothing sent`;
     const delivery = await api.uploadLinkJobAudio({ jobId: job.id, audio }).catch((error: unknown) => {
       if (error instanceof SignedOutError) throw error;
-      throw new LinkMusicFailure('The music couldn’t be sent to dancedance.studio. Try again.');
+      throw new LinkMusicFailure('The music couldn’t be sent to superstep. Try again.');
     });
     if (delivery === 'late') return 'too late, the site keeps nothing';
     await this.saveSource({ songId: job.songId, source });

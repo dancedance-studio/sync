@@ -16,7 +16,7 @@ import { getLocalBridgeSongFile, getLocalBridgeSongs, type LocalBridgeSongFile }
  * Answers one request to the local bridge. The checks run in this order, and a request that fails one gets no CORS
  * headers, so the browser hides even the refusal from the page that sent it:
  * 1. Host is the bridge's own loopback address (a page that rebinds its own name to 127.0.0.1 sends its name here).
- * 2. Origin is exactly one of the dancedance.studio site's (a request without one, from curl or another program, is refused).
+ * 2. Origin is exactly one of the superstep site's (a request without one, from curl or another program, is refused).
  * 3. Every path but the pairing needs a paired browser's token.
  */
 
@@ -58,9 +58,9 @@ export interface LocalBridgeRequestDependencies {
 }
 
 const ERROR_TEXTS_BY_REASON: Record<LocalBridgeErrorReason, string> = {
-  'origin-refused': 'dancedance.studio Sync answers only the dancedance.studio website.',
-  'host-refused': 'dancedance.studio Sync answers only at its own address on this computer.',
-  'not-paired': 'This browser isn’t paired with dancedance.studio Sync. In Sync, open Generators › Play on the website, choose "Pair a browser", then type the code here.',
+  'origin-refused': 'superstep Sync answers only the superstep website.',
+  'host-refused': 'superstep Sync answers only at its own address on this computer.',
+  'not-paired': 'This browser isn’t paired with superstep Sync. In Sync, open Generators › Play on the website, choose "Pair a browser", then type the code here.',
   'no-pairing-code': 'Sync isn’t waiting for a code. In Sync, open Generators › Play on the website and choose "Pair a browser" first.',
   'wrong-code': 'That isn’t the code Sync shows. Check it and type it again.',
   'code-expired': 'That code expired. In Sync, choose "Pair a browser" again for a new one.',
@@ -68,7 +68,7 @@ const ERROR_TEXTS_BY_REASON: Record<LocalBridgeErrorReason, string> = {
   'bad-request': 'Sync couldn’t read this request. Reload the page and try again.',
   'not-found': 'Sync has no such song or file. Reload the page to see your songs again.',
   'method-not-allowed': 'Sync only lets the website read your songs here.',
-  'no-game': 'Connect your game in dancedance.studio Sync first, then reload this page.',
+  'no-game': 'Connect your game in superstep Sync first, then reload this page.',
 };
 
 const STATUSES_BY_REASON: Record<LocalBridgeErrorReason, number> = {

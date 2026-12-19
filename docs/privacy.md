@@ -1,11 +1,11 @@
 # What Sync sends, and where
 
-dancedance.studio Sync has no tracking, no ads and no crash reports. It sends something only to the places below, and
+superstep Sync has no tracking, no ads and no crash reports. It sends something only to the places below, and
 only for the reason given.
 
-## dancedance.studio, once you link this computer
+## superstep, once you link this computer
 
-Nothing goes to dancedance.studio until you sign in from Sync and link the computer to your account. After that, Sync
+Nothing goes to superstep until you sign in from Sync and link the computer to your account. After that, Sync
 sends:
 
 - this computer's name, the Sync version, the link addons you have turned on (only the sites they declare), and
@@ -18,10 +18,10 @@ sends:
 - your answers to jobs you start on the website, such as "Into my game" or a song link
 - the songs a community generator made on this computer (title, artist, generator, levels and when), for the website's
   "This PC" list
-- a music file, only when you ask dancedance.studio to make steps for it: from Sync's own "Make a song", where Sync
+- a music file, only when you ask superstep to make steps for it: from Sync's own "Make a song", where Sync
   asks you first, or from a song link you paste or a song you pick on the website
 
-The website's privacy policy covers what dancedance.studio does with it:
+The website's privacy policy covers what superstep does with it:
 [dancedance.studio/help#privacy](https://dancedance.studio/help#privacy).
 
 ## Addons and generators you add

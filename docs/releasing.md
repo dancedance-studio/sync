@@ -1,4 +1,4 @@
-# Releasing dancedance.studio Sync
+# Releasing superstep Sync
 
 Releases are built in public GitHub Actions (`.github/workflows/release.yml`). Sync isn't code signed yet
 ([code signing policy](code-signing-policy.md)), so a release goes out **unsigned**. The workflow also has a signed
@@ -43,7 +43,7 @@ Ship it refuses it.
 ## Write "What's new"
 
 "What's new" is the annotated tag's message. It becomes the GitHub release's notes and, on Ship it, the #announcements
-post, under "**dancedance.studio Sync 0.2.0** is out.". On the release page of an unsigned version, the workflow adds
+post, under "**superstep Sync 0.2.0** is out.". On the release page of an unsigned version, the workflow adds
 a short note under it: Sync isn't code signed yet, what Windows will say, and how to check the download. The
 announcement doesn't get that note.
 
@@ -79,7 +79,7 @@ shows a notice with the message. A post Discord refuses is a warning; the releas
 | MISS Sync 0.2.0 check failed: *step* | #admins | The test version is published but failed the check at that step. Players don't get it. | See "Try again", below. |
 | MISS Sync v0.2.0 stopped at *job* | #admins | The release stopped before publishing (tests, the build, or with SignPath a denied or late approval). Nothing is published. | See "Try again", below. |
 | Released ✓ Sync 0.2.0 is out for everyone | #admins | Ship it made it the latest full release. | Nothing. |
-| **dancedance.studio Sync 0.2.0** is out. … | #announcements | The What's new, for players. | Nothing. |
+| **superstep Sync 0.2.0** is out. … | #announcements | The What's new, for players. | Nothing. |
 | Signature needed: Sync 0.2.0 → Approve on SignPath · 1 of 2: the programs inside the app | #admins | Signed releases only: SignPath waits for your approval. | Open the link, check it is the tag you pushed, approve. |
 | Signature needed: … · 2 of 2: the installer | #admins | Signed releases only: the installer made from the signed app waits. | Approve it too. |
 
@@ -93,7 +93,8 @@ On a fresh `windows-latest` machine, from the published pre-release:
 - a silent per-user install (`/S`) works, with both "What Sync sends" answers on
 - the installed app's `resources\app-update.yml` (its update settings) is there and points at this repo's GitHub
   releases; for an unsigned release, it also names no `publisherName` (see "Updates without a signature")
-- the installer and the app say "dancedance.studio Sync" and the version in their file details
+- the installer and the app say "dancedance.studio Sync" and the version in their file details (the program's inner
+  name; the shortcut and the Apps list say "superstep Sync")
 - the installed app starts and reports its version (`--print-version`, which opens no window)
 - a silent uninstall removes the app, its entry in Apps and the `dancedance-sync` link scheme
 
@@ -182,7 +183,7 @@ With SignPath, step 2 of "Make a release" is:
 ## Known gaps
 
 - **Sync isn't code signed.** Windows says "unknown publisher" when the installer starts, and PCs with Smart App
-  Control block it; players there use Sync in the browser on dancedance.studio.
+  Control block it; players there use Sync in the browser on superstep.
 - **With SignPath, the uninstaller is still not signed.** NSIS makes it while building the installer, so it can't go
   through SignPath before the installer is assembled. Windows may warn when the app is uninstalled.
 - **The installer is about 130 MB**, mostly the Chromium runtime that Electron ships.

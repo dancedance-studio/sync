@@ -44,7 +44,7 @@ export type DesktopSignIn =
 /** Everything the window shows. The main process builds it; the window only renders it. */
 export interface DesktopSyncState {
   appVersion: string;
-  /** The dancedance.studio site this app syncs with, for links that open in the player's browser. */
+  /** The superstep site this app syncs with, for links that open in the player's browser. */
   siteUrl: string;
   signIn: DesktopSignIn;
   game: { gameName: string; songsFolderPath: string } | null;

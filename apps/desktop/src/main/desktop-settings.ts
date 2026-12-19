@@ -26,7 +26,7 @@ export interface DesktopSettings {
   addons: InstalledAddon[];
   /** Community generators, each with the time the player agreed to send it their music (when it isn't on this computer). */
   generators: InstalledGenerator[];
-  /** When the player agreed that their music goes to dancedance.studio's own generator; null until then. */
+  /** When the player agreed that their music goes to superstep's own generator; null until then. */
   dancedanceMusicUploadConsentedAt: string | null;
   /** The start command the player typed and confirmed for an addon or generator on this computer, by its address. */
   startCommandsByBaseUrl: Record<string, string>;

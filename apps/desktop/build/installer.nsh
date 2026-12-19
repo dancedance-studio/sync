@@ -1,4 +1,4 @@
-; dancedance.studio Sync's additions to electron-builder's NSIS installer (electron-builder.yml, nsis.include).
+; superstep Sync's additions to electron-builder's NSIS installer (electron-builder.yml, nsis.include).
 ;
 ; - It installs for the current user only: no admin rights, no UAC prompt, no "for all users" choice.
 ; - Before installing, the page "What Sync sends" sums up docs/privacy.md and asks two questions, both ticked:
@@ -16,8 +16,8 @@
 !include LogicLib.nsh
 
 !define PRIVACY_PAGE_URL "https://github.com/dancedance-studio/sync/blob/main/docs/privacy.md"
-; The value Sync writes under the per-user Run key; keep it in step with INSTALLED_LOGIN_ITEM_NAME in
-; src/main/start-with-windows.ts.
+; The value Sync writes under the per-user Run key: the product name, not the shown name. Keep it in step with
+; INSTALLED_LOGIN_ITEM_NAME in src/main/start-with-windows.ts (APP_PRODUCT_NAME in src/shared/app-name.ts).
 !define START_WITH_WINDOWS_VALUE_NAME "dancedance.studio Sync"
 
 ; Skips electron-builder's "Anyone who uses this computer / Only for me" page: always only for this user.
@@ -48,7 +48,7 @@
     ${endIf}
 
     ; The page is 300 x 140 dialog units: 11 lines of text, the link, then the two boxes.
-    ${NSD_CreateLabel} 0 0 100% 88u "Sync sends something only to these places:$\r$\n$\r$\n- dancedance.studio, once you link this computer: your library list, how each sync went and the songs you make.$\r$\n- Addons and generators you add: the facts of each song, and the music you give a generator.$\r$\n- GitHub, to check for new versions: your internet address and the Sync version.$\r$\n$\r$\nYou can change both choices later in Sync's Options."
+    ${NSD_CreateLabel} 0 0 100% 88u "Sync sends something only to these places:$\r$\n$\r$\n- superstep, once you link this computer: your library list, how each sync went and the songs you make.$\r$\n- Addons and generators you add: the facts of each song, and the music you give a generator.$\r$\n- GitHub, to check for new versions: your internet address and the Sync version.$\r$\n$\r$\nYou can change both choices later in Sync's Options."
     Pop $0
 
     ${NSD_CreateLink} 0 90u 100% 10u "Read the full page: What Sync sends, and where"
@@ -96,7 +96,7 @@
 ; even before it first runs (the app registers it again at every start). Keep the scheme in step with
 ; SYNC_LINK_SCHEME in src/main/sync-link.ts.
 !macro customInstall
-  WriteRegStr SHELL_CONTEXT "Software\Classes\dancedance-sync" "" "URL:dancedance.studio Sync"
+  WriteRegStr SHELL_CONTEXT "Software\Classes\dancedance-sync" "" "URL:superstep Sync"
   WriteRegStr SHELL_CONTEXT "Software\Classes\dancedance-sync" "URL Protocol" ""
   WriteRegStr SHELL_CONTEXT "Software\Classes\dancedance-sync\DefaultIcon" "" "$appExe,0"
   WriteRegStr SHELL_CONTEXT "Software\Classes\dancedance-sync\shell\open\command" "" '"$appExe" "%1"'

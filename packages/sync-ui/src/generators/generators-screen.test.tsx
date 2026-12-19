@@ -46,9 +46,9 @@ async function goToSetupStep(): Promise<HTMLElement> {
 }
 
 describe('GeneratorsScreen', () => {
-  it('shows the dancedance.studio generator first, then the player’s own generators with where they run and their options', () => {
+  it('shows the superstep generator first, then the player’s own generators with where they run and their options', () => {
     const props = renderGenerators();
-    expect(screen.getByRole('region', { name: 'dancedance.studio generator' }).textContent).toContain('Songs go to the library for everyone. Each song uses 1 token.');
+    expect(screen.getByRole('region', { name: 'superstep generator' }).textContent).toContain('Songs go to the library for everyone. Each song uses 1 token.');
     expect(screen.getByLabelText('You have 37 tokens')).toBeDefined();
     expect(screen.getByRole('article', { name: 'Tap Forge' }).textContent).toContain('On this computer');
     expect(screen.getByRole('article', { name: 'Groove Lab' }).textContent).toContain('On the internet:https://gen.grooveworks.example');
@@ -60,7 +60,7 @@ describe('GeneratorsScreen', () => {
 
   it('marks the default generator 1 TOKEN with the logo, and “Your generators” FREE with green tiles and the agent row', () => {
     renderGenerators();
-    const defaultCard = screen.getByRole('region', { name: 'dancedance.studio generator' });
+    const defaultCard = screen.getByRole('region', { name: 'superstep generator' });
     expect(defaultCard.textContent).toContain('Default');
     expect(within(defaultCard).getByText('1 TOKEN')).toBeDefined();
     expect(defaultCard.querySelector('.sv-sync-square-tile--neutral svg')).not.toBeNull();
@@ -109,10 +109,10 @@ describe('GeneratorsScreen', () => {
     expect(within(dialog).getByRole('alert').textContent).toBe('This is an addon, not a generator. Add it under Addons instead.');
   });
 
-  it('makes a song with dancedance.studio’s generator by default, for a token, asking only for difficulties it makes', async () => {
+  it('makes a song with superstep’s generator by default, for a token, asking only for difficulties it makes', async () => {
     const props = renderGenerators({ dancedanceGenerator: { ...FAKE_DANCEDANCE_GENERATOR, musicUploadWarning: null } });
     const setupDialog = await goToSetupStep();
-    expect(within(setupDialog).getByRole('radio', { name: /dancedance.studio generator/ })).toHaveProperty('checked', true);
+    expect(within(setupDialog).getByRole('radio', { name: /superstep generator/ })).toHaveProperty('checked', true);
     expect(within(setupDialog).getAllByRole('checkbox').map((checkbox) => checkbox.parentElement?.textContent)).toEqual(['BBeginner', 'EEasy', 'MMedium', 'HHard', 'CChallenge']);
     fireEvent.click(within(setupDialog).getByRole('checkbox', { name: /Medium/ }));
     await settle(() => { fireEvent.click(within(setupDialog).getByRole('button', { name: 'Make the steps · 1 token' })); });
@@ -120,10 +120,10 @@ describe('GeneratorsScreen', () => {
     expect(screen.getByRole('dialog', { name: 'Making the steps' })).toBeDefined();
   });
 
-  it('shows the player’s tokens, and with none left, says so and won’t make a dancedance.studio song', async () => {
+  it('shows the player’s tokens, and with none left, says so and won’t make a superstep song', async () => {
     const props = renderGenerators({ dancedanceGenerator: { ...FAKE_DANCEDANCE_GENERATOR, tokenCount: 0, musicUploadWarning: null } });
     const setupDialog = await goToSetupStep();
-    expect(within(setupDialog).getByRole('radio', { name: /dancedance.studio generator/ }).closest('label')?.textContent).toContain('you have 0 tokens');
+    expect(within(setupDialog).getByRole('radio', { name: /superstep generator/ }).closest('label')?.textContent).toContain('you have 0 tokens');
     expect(within(setupDialog).getByRole('alert').textContent).toContain('You’re out of tokens.');
     expect(within(setupDialog).getByRole('link', { name: 'Buy tokens' }).getAttribute('href')).toBe('#tokens');
     expect(within(setupDialog).getByRole('button', { name: 'Make the steps · 1 token' })).toHaveProperty('disabled', true);
@@ -232,7 +232,7 @@ describe('GeneratorsScreen', () => {
   });
 
   it('shows the sentence when the generator can’t stop the job', () => {
-    const job: GeneratorJobView = { ...FAKE_GENERATOR_JOBS[0] as GeneratorJobView, message: 'dancedance.studio generator couldn’t stop this song: it is already being made.' };
+    const job: GeneratorJobView = { ...FAKE_GENERATOR_JOBS[0] as GeneratorJobView, message: 'superstep generator couldn’t stop this song: it is already being made.' };
     renderGenerators({ jobs: [job] });
     expect(screen.getByRole('listitem', { name: 'Night Drive' }).textContent).toContain('couldn’t stop this song: it is already being made.');
   });
@@ -252,8 +252,8 @@ describe('GeneratorsScreen', () => {
     expect(props.onFetchSongReport).not.toHaveBeenCalled();
   });
 
-  it('says where a finished dancedance.studio song went', async () => {
-    const doneJob: GeneratorJobView = { jobKey: 'job-1', songTitle: 'my new song', songArtist: 'Unknown artist', generatorName: 'dancedance.studio generator', isDancedance: true, state: 'done', stageText: 'Done', progressPercent: null, message: null, libraryChoiceQuestion: null, doneText: 'Added to the library. It comes to your game, with your music, on your next sync.' };
+  it('says where a finished superstep song went', async () => {
+    const doneJob: GeneratorJobView = { jobKey: 'job-1', songTitle: 'my new song', songArtist: 'Unknown artist', generatorName: 'superstep generator', isDancedance: true, state: 'done', stageText: 'Done', progressPercent: null, message: null, libraryChoiceQuestion: null, doneText: 'Added to the library. It comes to your game, with your music, on your next sync.' };
     renderGenerators({ jobs: [doneJob], dancedanceGenerator: { ...FAKE_DANCEDANCE_GENERATOR, musicUploadWarning: null } });
     const setupDialog = await goToSetupStep();
     await settle(() => { fireEvent.click(within(setupDialog).getByRole('button', { name: 'Make the steps · 1 token' })); });
@@ -495,7 +495,7 @@ describe('GeneratorsScreen with a preselected song', () => {
     const onDismissPreselectedSong = vi.fn();
     renderGenerators({ generators: [], preselectedSong: PRESELECTED_SONG, onDismissPreselectedSong });
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(screen.getByRole('status').textContent).toBe('To make Neon Rain · Kaito & Mio for free, you need a generator of your own. Use Add a generator first, then Make a song. Or make it now with the dancedance.studio generator for 1 token.Not now');
+    expect(screen.getByRole('status').textContent).toBe('To make Neon Rain · Kaito & Mio for free, you need a generator of your own. Use Add a generator first, then Make a song. Or make it now with the superstep generator for 1 token.Not now');
     await settle(() => { fireEvent.click(screen.getByRole('button', { name: 'Make a song' })); });
     expect(screen.getByRole('dialog', { name: 'Pick the music' }).textContent).toContain('Making Neon Rain · Kaito & Mio.');
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
@@ -551,9 +551,9 @@ describe('WebsiteGeneratorsScreen', () => {
   it('shows the site’s generator, and says the player’s own generators run in the desktop app', () => {
     render(<WebsiteGeneratorsScreen dancedanceGenerator={FAKE_DANCEDANCE_GENERATOR} makeSongHref="/make" desktopAppHref="/sync/about#get-the-app" playPageHref="/play" />);
     expect(screen.getByRole('link', { name: 'Make a song' }).getAttribute('href')).toBe('/make');
-    expect(within(screen.getByRole('region', { name: 'dancedance.studio generator' })).getByText('1 TOKEN')).toBeDefined();
+    expect(within(screen.getByRole('region', { name: 'superstep generator' })).getByText('1 TOKEN')).toBeDefined();
     const yourGenerators = screen.getByRole('region', { name: 'Your generators' });
-    expect(yourGenerators.textContent).toContain('Your generators run on your computer, in the dancedance.studio Sync app.');
+    expect(yourGenerators.textContent).toContain('Your generators run on your computer, in the superstep Sync app.');
     expect(within(yourGenerators).getByRole('link', { name: 'Get the app' }).getAttribute('href')).toBe('/sync/about#get-the-app');
     expect(within(yourGenerators).getByRole('button', { name: 'Copy for your agent' })).toBeDefined();
   });
@@ -570,6 +570,6 @@ describe('WebsiteGeneratorsScreen', () => {
     const getTheApp = screen.getByRole('link', { name: 'Get the app' });
     expect(getTheApp.getAttribute('href')).toBe('/sync/download');
     expect(getTheApp.className).toBe('sv-sync-button');
-    expect(getTheApp.closest('.sv-sync-generators-app-note')?.textContent).toContain('Your generators run on your computer, in the dancedance.studio Sync app. Get the app to add one. Songs they make play on the Play page.');
+    expect(getTheApp.closest('.sv-sync-generators-app-note')?.textContent).toContain('Your generators run on your computer, in the superstep Sync app. Get the app to add one. Songs they make play on the Play page.');
   });
 });

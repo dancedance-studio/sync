@@ -18,11 +18,11 @@ const MAX_SSC_BYTES = 4 * 1024 * 1024;
 const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
 const MAX_FINGERPRINT_BYTES = 16 * 1024 * 1024;
 const BYTES_PER_FLOAT = 4;
-/** Every dancedance.studio song has these; used when the library hasn't been read in this session yet. */
+/** Every superstep song has these; used when the library hasn't been read in this session yet. */
 const DEFAULT_IMAGE_KINDS = ['banner', 'background', 'jacket'];
 
 /**
- * The dancedance.studio API as Sync uses it. The desktop app passes its device token; the website passes none and its
+ * The superstep API as Sync uses it. The desktop app passes its device token; the website passes none and its
  * HttpClient sends the player's session cookie instead. Link jobs are the app's only: it alone uploads files, through
  * fileUploadClient.
  */
@@ -45,7 +45,7 @@ export class DancedanceClient implements LibraryFiles, LinkJobsApi {
   async fetchLibrary(): Promise<LibrarySongDetails[]> {
     const response = await this.httpClient.requestJson(this.buildRequest({ path: '/library', maxResponseBytes: MAX_JSON_BYTES }));
     assertOk(response);
-    if (!Array.isArray(response.body)) throw new DancedanceApiError({ status: response.status, message: 'dancedance.studio sent a song list Sync can’t read. Update Sync to the latest version.' });
+    if (!Array.isArray(response.body)) throw new DancedanceApiError({ status: response.status, message: 'superstep sent a song list Sync can’t read. Update Sync to the latest version.' });
     const songs = response.body.map((song) => parseLibrarySong(song));
     for (const song of songs) this.imageKindsBySongId.set(song.librarySongId, song.imageKinds);
     return songs;
@@ -62,15 +62,15 @@ export class DancedanceClient implements LibraryFiles, LinkJobsApi {
     const body = parseJsonOrNull(response.body);
     if (body === null) return null;
     const partyLists = asRecord(body).partyLists;
-    if (!Array.isArray(partyLists)) throw new DancedanceApiError({ status: response.status, message: 'dancedance.studio sent party lists Sync can’t read. Update Sync to the latest version.' });
+    if (!Array.isArray(partyLists)) throw new DancedanceApiError({ status: response.status, message: 'superstep sent party lists Sync can’t read. Update Sync to the latest version.' });
     const parsedLists = partyLists.map((partyList) => parsePartyList(partyList));
     for (const song of parsedLists.flatMap((partyList) => partyList.songs)) this.imageKindsBySongId.set(song.librarySongId, song.imageKinds);
     return parsedLists;
   }
 
   /**
-   * Adds a song that is already in dancedance.studio to the player's library (free, and fine to repeat), for example the one
-   * dancedance.studio's generator said it already has. The next sync installs it.
+   * Adds a song that is already in superstep to the player's library (free, and fine to repeat), for example the one
+   * superstep's generator said it already has. The next sync installs it.
    */
   async addToLibrary(librarySongId: string): Promise<void> {
     const response = await this.httpClient.requestJson(this.buildRequest({ path: `/library/${encodeURIComponent(librarySongId)}`, method: 'POST', maxResponseBytes: MAX_JSON_BYTES }));
@@ -83,7 +83,7 @@ export class DancedanceClient implements LibraryFiles, LinkJobsApi {
     assertOk(response);
     const body = asRecord(response.body);
     const player = asRecord(body.player);
-    if (typeof body.tokenBalance !== 'number' || !Number.isInteger(body.tokenBalance) || body.tokenBalance < 0) throw new DancedanceApiError({ status: response.status, message: 'dancedance.studio sent a token balance Sync can’t read. Update Sync to the latest version.' });
+    if (typeof body.tokenBalance !== 'number' || !Number.isInteger(body.tokenBalance) || body.tokenBalance < 0) throw new DancedanceApiError({ status: response.status, message: 'superstep sent a token balance Sync can’t read. Update Sync to the latest version.' });
     return { tokenBalance: body.tokenBalance, player: { handle: getString(player.handle), initial: getString(player.initial), avatarColor: getString(player.avatarColor) } };
   }
 
@@ -146,7 +146,7 @@ export class DancedanceClient implements LibraryFiles, LinkJobsApi {
 
   /** The link song's audio as the whole body: the only file Sync ever sends the site. */
   async uploadLinkJobAudio({ jobId, audio }: { jobId: string; audio: LinkJobAudio }): Promise<LinkJobDelivery> {
-    if (!this.fileUploadClient) throw new Error('This Sync can’t send files. Use the dancedance.studio Sync app on your computer.');
+    if (!this.fileUploadClient) throw new Error('This Sync can’t send files. Use the superstep Sync app on your computer.');
     const { url, headers } = this.buildRequest({ path: `${buildLinkJobPath(jobId)}/audio`, maxResponseBytes: MAX_JSON_BYTES });
     const response = await this.fileUploadClient.requestTextWithFileBody({ url, method: 'PUT', headers, sourceId: audio.sourceId, contentType: audio.contentType, timeoutMilliseconds: LINK_AUDIO_UPLOAD_TIMEOUT_MILLISECONDS, maxResponseBytes: MAX_JSON_BYTES });
     return getLinkJobDelivery(readJsonAnswer(response));
@@ -199,7 +199,7 @@ function assertOk(response: HttpResponse<unknown>): void {
   if (response.status === 401) throw new SignedOutError();
   if (response.status >= 200 && response.status < 300) return;
   const message = getErrorSentenceOrNull(response.body);
-  throw new DancedanceApiError({ status: response.status, message: message ?? `dancedance.studio answered with an error (${String(response.status)}). Try again in a minute.` });
+  throw new DancedanceApiError({ status: response.status, message: message ?? `superstep answered with an error (${String(response.status)}). Try again in a minute.` });
 }
 
 function buildLinkJobPath(jobId: string): string {
@@ -278,11 +278,11 @@ function readLittleEndianFloats(bytes: Uint8Array): Float32Array {
 }
 
 function asRecord(value: unknown): Record<string, unknown> {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) throw new DancedanceApiError({ status: 200, message: 'dancedance.studio sent an answer Sync can’t read. Update Sync to the latest version.' });
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) throw new DancedanceApiError({ status: 200, message: 'superstep sent an answer Sync can’t read. Update Sync to the latest version.' });
   return value as Record<string, unknown>;
 }
 
 function getString(value: unknown): string {
-  if (typeof value !== 'string') throw new DancedanceApiError({ status: 200, message: 'dancedance.studio sent an answer Sync can’t read. Update Sync to the latest version.' });
+  if (typeof value !== 'string') throw new DancedanceApiError({ status: 200, message: 'superstep sent an answer Sync can’t read. Update Sync to the latest version.' });
   return value;
 }

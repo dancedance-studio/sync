@@ -1,11 +1,12 @@
-import { APP_DISPLAY_NAME } from '../shared/app-name';
+import { APP_PRODUCT_NAME } from '../shared/app-name';
 
 /**
- * The names of Sync's values under the per-user Run key (HKCU\Software\Microsoft\Windows\CurrentVersion\Run). The
- * installed one is also in build/installer.nsh, whose uninstaller removes it; keep the two in step.
+ * The names of Sync's values under the per-user Run key (HKCU\Software\Microsoft\Windows\CurrentVersion\Run). They
+ * come from the product name, not the shown name, so the value an installed copy already wrote is the one Sync changes
+ * and the uninstaller removes. The installed one is also in build/installer.nsh; keep the two in step.
  */
-export const INSTALLED_LOGIN_ITEM_NAME = APP_DISPLAY_NAME;
-export const FROM_SOURCE_LOGIN_ITEM_NAME = `${APP_DISPLAY_NAME} (from source)`;
+export const INSTALLED_LOGIN_ITEM_NAME = APP_PRODUCT_NAME;
+export const FROM_SOURCE_LOGIN_ITEM_NAME = `${APP_PRODUCT_NAME} (from source)`;
 
 /** The part of Electron's app.setLoginItemSettings options that Sync uses. */
 export interface LoginItemSettings {

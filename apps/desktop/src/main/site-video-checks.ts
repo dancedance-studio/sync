@@ -18,7 +18,7 @@ const NOT_ANSWERING_REASON = 'Your link addon isn’t answering. Check that it i
 const STILL_WORKING_REASON = 'Your link addon is still getting that video’s music. Try again in a few minutes.';
 const NO_MUSIC_REASON = 'Your link addon couldn’t get the music from that video.';
 const DOWNLOAD_FAILED_REASON = 'Sync couldn’t download the music your link addon got. Try again.';
-const NO_FINGERPRINT_REASON = 'Sync couldn’t get this song’s sound fingerprint from dancedance.studio. Try again in a minute.';
+const NO_FINGERPRINT_REASON = 'Sync couldn’t get this song’s sound fingerprint from superstep. Try again in a minute.';
 const COMPARE_FAILED_REASON = 'Sync couldn’t read the music from that video.';
 
 export type SiteVideoCheckAnswer = Extract<LinkJobAnswer, { status: 'matched' | 'different' | 'failed' }>;

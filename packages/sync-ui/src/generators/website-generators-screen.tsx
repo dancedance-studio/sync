@@ -10,7 +10,7 @@ import { GeneratorsHeading, YourGeneratorsHeading } from './generators-screen';
 
 export interface WebsiteGeneratorsScreenProps {
   dancedanceGenerator: DancedanceGeneratorView;
-  /** The site's own Make a song page, which uses the dancedance.studio generator. */
+  /** The site's own Make a song page, which uses the superstep generator. */
   makeSongHref: string;
   /** "Get the app": the site's download page, which also says which systems are coming soon. */
   desktopAppHref: string;

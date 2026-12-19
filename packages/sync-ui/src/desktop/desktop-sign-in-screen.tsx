@@ -1,12 +1,12 @@
 import type { ReactElement } from 'react';
 import { ArrowReceptor } from '../icons/arrow-receptor';
 import { Icon } from '../icons/icon';
-import { SITE_NAME } from '../shared/brand-names';
+import { SITE_ADDRESS } from '../shared/brand-names';
 import { FourArrowLoader } from '../shared/four-arrow-loader';
 import { JudgmentText } from '../progress/judgment-flash';
 import type { SignInState } from '../sync-ui-types';
 
-const LINK_PAGE_ADDRESS = `${SITE_NAME}/link`;
+const LINK_PAGE_ADDRESS = `${SITE_ADDRESS}/link`;
 
 export interface DesktopSignInScreenProps {
   signIn: SignInState;

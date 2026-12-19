@@ -1,4 +1,4 @@
-# Builds dancedance.studio Sync for Windows in public CI, publishes it as a test version (a GitHub pre-release) and
+# Builds superstep Sync for Windows in public CI, publishes it as a test version (a GitHub pre-release) and
 # checks it on a clean Windows machine (docs/releasing.md). Players get it only when the owner runs the "ship-it"
 # workflow.
 #
@@ -284,13 +284,13 @@ jobs:
           UNSIGNED_NOTE: >-
             **This version isn't code signed yet.** Windows says it comes from an unknown publisher: choose **More
             info**, then **Run anyway**. PCs with Smart App Control block it; there, use Sync in the browser on
-            [dancedance.studio](https://dancedance.studio). How to check your download:
+            [superstep](https://dancedance.studio). How to check your download:
             [code signing policy](${{ github.server_url }}/${{ github.repository }}/blob/main/docs/code-signing-policy.md).
         run: |
           bash apps/desktop/scripts/get-whats-new.sh "$GITHUB_REF_NAME" whats-new.md
           if [ "$IS_SIGNED" != "true" ]; then printf '\n---\n\n%s\n' "$UNSIGNED_NOTE" >> whats-new.md; fi
           gh release create "$GITHUB_REF_NAME" release/*.exe release/*.blockmap release/latest.yml release/SHA256SUMS.txt \
-            --verify-tag --prerelease --title "dancedance.studio Sync $VERSION" --notes-file whats-new.md
+            --verify-tag --prerelease --title "superstep Sync $VERSION" --notes-file whats-new.md
       - name: 'Tell #admins the unsigned test version is out'
         if: needs.build-installer.outputs.is-signed-app != 'true'
         shell: bash

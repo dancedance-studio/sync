@@ -10,7 +10,7 @@ function createActions(): TrayActions {
 describe('the tray menu', () => {
   it('shows the name with its status under it, a line, then Open, Sync now, Pause and Quit', () => {
     const template = buildTrayMenuTemplate({ view: { status: 'synced', lastSyncAt: '2026-10-23T18:42:00Z' }, now: NOW, actions: createActions(), statusIcon: 'status-icon.png' });
-    expect(template.map((item) => item.type === 'separator' ? '—' : item.label)).toEqual(['dancedance.studio Sync', '✓ Synced · 2 min ago', '—', 'Open', 'Sync now', 'Pause', 'Quit']);
+    expect(template.map((item) => item.type === 'separator' ? '—' : item.label)).toEqual(['superstep Sync', '✓ Synced · 2 min ago', '—', 'Open', 'Sync now', 'Pause', 'Quit']);
     expect(template.slice(0, 2).map((item) => item.enabled)).toEqual([false, false]);
     expect(template[0]?.icon).toBe('status-icon.png');
   });

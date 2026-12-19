@@ -1,10 +1,10 @@
-# dancedance.studio Sync — plan
+# superstep Sync — plan
 
-dancedance.studio Sync puts the songs in a player's dancedance.studio library into their own StepMania `Songs` folder, using **the
+superstep Sync puts the songs in a player's superstep library into their own StepMania `Songs` folder, using **the
 player's own copy of each song's music**, and lines the steps up with that copy. Sync sends a player's music only to a generator the player chose, after telling
 them where it goes.
 
-The screens are designed on the dancedance.studio design canvas (page "v2", boards "Sync 1" to "Sync 7" and "Sync — states").
+The screens are designed on the superstep design canvas (page "v2", boards "Sync 1" to "Sync 7" and "Sync — states").
 The written spec lives with the website and is summarised here.
 
 ## Two ways to run it, one core
@@ -21,7 +21,7 @@ Both use the same packages from this repo:
 
 - **`@dancedance/sync-core`**: plain TypeScript, no DOM and no Node APIs. It contains the sync plan, the folder
   layout and names, the record of which folders we own, `.ssc` editing, audio matching, the addon protocol client
-  and the dancedance.studio API client. Everything that touches the outside world goes through an interface (a "port")
+  and the superstep API client. Everything that touches the outside world goes through an interface (a "port")
   that the website and the app each implement:
   - `SongsFolder`: list, read, write, rename, remove inside the game's `Songs` folder;
   - `AudioDecoder`: a file → mono samples at 44.1 kHz (Chromium's `decodeAudioData`: mp3, ogg, wav, flac, AAC, Opus; no
@@ -44,10 +44,10 @@ The website (a private repo) installs `sync-core` and `sync-ui` from npm under t
 2. **We never send music unasked.** Sync downloads steps (`.ssc`, images) and the song's fingerprint (its onset
    envelope: how strongly new sounds start, 100 times a second). The player's music is read on their computer and
    copied into the song folder. The only time it leaves the computer is when the player makes a song with a generator
-   that isn't on their computer (dancedance.studio's included): Sync first says "Your music file will be sent to <address>"
+   that isn't on their computer (superstep's included): Sync first says "Your music file will be sent to <address>"
    and goes on only when the player agrees.
 3. **Addons see song facts only**: title, artist, album, genre, length and the song's video link, plus what the player
-   types into a song source's fields. They never see the player's account, files or anything else. The player agrees once per addon. dancedance.studio lists no addons and
+   types into a song source's fields. They never see the player's account, files or anything else. The player agrees once per addon. superstep lists no addons and
    promotes none.
 4. **One clear status per song** (icon + word, never colour alone): Synced, Syncing…, Needs audio, Different edit,
    Update available, You edited this, Removed from library.
@@ -74,7 +74,7 @@ The player chooses one: **One group** (`dancedance.studio`), **By genre** (`Pop`
 no group; a song is in one group, and moves on the next sync when the player regroups it). A group name
 the player already uses (compared without case, as Windows does) gets the prefix `dancedance.studio - ` instead. Changing
 the layout moves only our folders. Folder names use English letters only, because StepMania 5 on Windows can't open
-Hebrew or Japanese names: a song in another script is named by the English-letter spelling dancedance.studio sends. StepMania keeps scores by folder path, so moved songs start with fresh scores,
+Hebrew or Japanese names: a song in another script is named by the English-letter spelling superstep sends. StepMania keeps scores by folder path, so moved songs start with fresh scores,
 and Sync says so before moving anything.
 
 ## Addon protocol (v1)
@@ -111,7 +111,7 @@ own repo.
 6. Core: audio matching (onset envelope + cross-correlation), checked against the engine's own numbers.
 7. Core: audio sources (music folders, picked files).
 8. Core: the addon protocol v1 client and its docs.
-9. Core: the dancedance.studio API client.
+9. Core: the superstep API client.
 10. UI: the Sync screens as shared React components.
 11. Desktop app: Electron shell, Node ports, sign in by code.
 12. Desktop app: tray, background sync, game detection, updates.

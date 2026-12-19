@@ -22,7 +22,7 @@ describe('the agent skills', () => {
     expect(ADDON_AGENT_SKILL.githubUrl).toBe('https://github.com/dancedance-studio/sync/tree/main/.claude/skills/make-an-addon');
     expect(GENERATOR_AGENT_SKILL.githubUrl).toBe(`${AGENT_SKILLS_BASE_URL}/make-a-generator`);
     expect(ADDON_AGENT_SKILL.promptText).toBe(`Use the make-an-addon skill from ${ADDON_AGENT_SKILL.githubUrl} to build me an addon that finds songs in my Dropbox music folder.`);
-    expect(GENERATOR_AGENT_SKILL.promptText).toContain('to connect my own generator to dancedance.studio Sync, running on my computer.');
+    expect(GENERATOR_AGENT_SKILL.promptText).toContain('to connect my own generator to superstep Sync, running on my computer.');
     expect(getPromptParts(ADDON_AGENT_SKILL)).toEqual({ textBefore: 'Use the ', skillName: 'make-an-addon', textAfter: ` skill from ${ADDON_AGENT_SKILL.githubUrl} to build me an addon that finds songs in my Dropbox music folder.` });
   });
 

@@ -1,7 +1,7 @@
-# dancedance.studio Sync
+# superstep Sync
 
-dancedance.studio Sync puts the songs from your [dancedance.studio](https://dancedance.studio) library into your own StepMania game,
-lined up with **your own copy of the music**. dancedance.studio makes dance steps; it never sends anyone music.
+superstep Sync puts the songs from your [superstep](https://dancedance.studio) library into your own StepMania game,
+lined up with **your own copy of the music**. superstep makes dance steps; it never sends anyone music.
 
 - It only adds, updates, moves or removes the songs it added itself. Your own song folders are never touched.
 - It checks that your music file is the same version as the steps were made for, and lines the steps up with it.
@@ -17,7 +17,7 @@ Get the Windows installer from [dancedance.studio/sync/about](https://dancedance
 
 - **Sync isn't code signed yet.** Windows says the installer comes from an unknown publisher: choose **More info**,
   then **Run anyway**. On a PC with Smart App Control on, Windows blocks it with no **Run anyway**; there, use Sync in
-  the browser on [dancedance.studio](https://dancedance.studio) (Chrome or Edge). We plan to apply for code signing
+  the browser on [superstep](https://dancedance.studio) (Chrome or Edge). We plan to apply for code signing
   again. More in the [code signing policy](docs/code-signing-policy.md).
 - **Check your download:** every release is built in public GitHub Actions from a tagged commit of this repo, and from
   0.1.0 on each release lists the SHA-256 of its files in `SHA256SUMS.txt`.
@@ -53,7 +53,7 @@ The desktop app (`apps/desktop`) comes with task 11.
 pnpm --filter @dancedance/desktop start
 ```
 
-To try it against a dancedance.studio site on your own computer, set `DANCEDANCE_SITE_URL` (for example
+To try it against a superstep site on your own computer, set `DANCEDANCE_SITE_URL` (for example
 `http://127.0.0.1:8787`). `DANCEDANCE_USER_DATA_DIR` keeps a test run's settings apart from your real ones, and
 `DANCEDANCE_LOG_STATE=1` prints one line per change (never the sign-in token), and one per step of a link job from the
 website (its id and status, never the link).
