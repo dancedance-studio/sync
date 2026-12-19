@@ -131,7 +131,7 @@ describe('party list folders', () => {
       const outcome = await game.sync();
       expect(outcome.events.filter((event) => event.partyListId !== undefined)).toEqual([]);
     }
-    expect(await game.listFolder([])).toEqual(['dancedance.studio - Ungrouped', 'Party - Maya bday']);
+    expect(await game.listFolder([])).toEqual(['Party - Maya bday', 'superstep - Ungrouped']);
     expect(await game.listFolder(['Party - Maya bday'])).toEqual(['Cheap Thrills', 'Watch Me']);
   });
 
@@ -145,7 +145,7 @@ describe('party list folders', () => {
 
     expect(outcome.events.map((event) => [event.kind, event.folderPath.join('/')])).toEqual([['added', 'Party - Maya bday/Levitating'], ['removed', 'Party - Maya bday/Cheap Thrills']]);
     expect(await game.listFolder(['Party - Maya bday'])).toEqual(['Levitating']);
-    expect(await game.listFolder(['dancedance.studio'])).toEqual(['Cheap Thrills']);
+    expect(await game.listFolder(['superstep'])).toEqual(['Cheap Thrills']);
   });
 
   it('removes the whole folder when the list ends, is deleted or its sync is turned off, and nothing else', async () => {
@@ -159,10 +159,10 @@ describe('party list folders', () => {
 
     expect(outcome.events.map((event) => [event.kind, event.partyListId, event.folderPath.join('/')])).toEqual([['removed', MAYA_ID, 'Party - Maya bday/Cheap Thrills'], ['removed', MAYA_ID, 'Party - Maya bday/Levitating']]);
     expect(outcome.finalPlan.partyFolderPlans).toEqual([]);
-    expect(await game.listFolder([])).toEqual(['dancedance.studio', 'Party - Old games']);
+    expect(await game.listFolder([])).toEqual(['Party - Old games', 'superstep']);
     expect(await game.songsFolder.readText(['Party - Old games', 'Their song', 'their.ssc'])).toBe('the player’s own song');
     expect(getPartyFolders(game.record)).toEqual([]);
-    expect(game.record.ownedGroupNames).toEqual(['dancedance.studio']);
+    expect(game.record.ownedGroupNames).toEqual(['superstep']);
   });
 
   it('finishes removing a gone list’s folder on a later sync, from its own record', async () => {
@@ -216,7 +216,7 @@ describe('party list folders', () => {
     ];
     await game.sync();
 
-    expect(await game.listFolder([])).toEqual(['dancedance.studio - Party - Maya bday', 'dancedance.studio - Party - Maya bday 2', 'Party - Maya bday', 'Party - Untitled list']);
+    expect(await game.listFolder([])).toEqual(['Party - Maya bday', 'Party - Untitled list', 'superstep - Party - Maya bday', 'superstep - Party - Maya bday 2']);
     expect(await game.listFolder(['Party - Maya bday'])).toEqual(['Their song']);
     expect(getPartyFolderBaseName('Party - Beyoncé: Live / Tour?')).toBe('Party - Beyonce Live Tour');
   });
@@ -228,7 +228,7 @@ describe('party list folders', () => {
     game.library.partyLists = [buildPartyList({ songs: [LEVITATING] })];
     await game.sync();
 
-    expect(await game.listFolder([])).toEqual(['dancedance.studio - Party - Maya bday', 'Party - Maya bday']);
+    expect(await game.listFolder([])).toEqual(['Party - Maya bday', 'superstep - Party - Maya bday']);
     expect(await game.listFolder(['Party - Maya bday'])).toEqual(['Levitating']);
   });
 
@@ -255,7 +255,7 @@ describe('party list folders', () => {
     const outcome = await runSync({ ports: { ...game.buildPorts(), library: libraryWithoutPartyLists }, settings: await game.buildSettings() });
 
     expect(outcome.partyLists).toBeNull();
-    expect(await game.listFolder([])).toEqual(['dancedance.studio']);
+    expect(await game.listFolder([])).toEqual(['superstep']);
   });
 
   it('searches a song’s audio once, even when the library and two lists need it', async () => {
@@ -266,6 +266,6 @@ describe('party list folders', () => {
 
     expect([...outcome.audioResultsBySongId.keys()]).toEqual(['a']);
     expect(game.library.fetchedSongIds).toEqual(['a', 'a', 'a']);
-    expect(await game.listFolder([])).toEqual(['dancedance.studio', 'Party - Friday', 'Party - Maya bday']);
+    expect(await game.listFolder([])).toEqual(['Party - Friday', 'Party - Maya bday', 'superstep']);
   });
 });

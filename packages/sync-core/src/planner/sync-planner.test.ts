@@ -87,7 +87,7 @@ async function buildSyncedGame(librarySongs: LibrarySong[]): Promise<TestGame> {
 describe('a song not in the game yet', () => {
   it('is added when its audio matched', async () => {
     const plan = await new TestGame().plan({ librarySongs: [CHEAP_THRILLS] });
-    expect(getSongPlan({ plan, librarySongId: 'a' })).toMatchObject({ status: 'syncing', actions: [{ kind: 'add', to: ['dancedance.studio', 'Cheap Thrills'], audio: { shiftSeconds: 0.18 } }] });
+    expect(getSongPlan({ plan, librarySongId: 'a' })).toMatchObject({ status: 'syncing', actions: [{ kind: 'add', to: ['superstep', 'Cheap Thrills'], audio: { shiftSeconds: 0.18 } }] });
   });
 
   it('needs audio when none was found, and says when it waits for an addon', async () => {
@@ -129,13 +129,13 @@ describe('an installed song', () => {
     const game = await buildSyncedGame([CHEAP_THRILLS]);
     expect(getSongPlan({ plan: await game.plan({ librarySongs: [] }), librarySongId: 'a' })).toMatchObject({ status: 'removed-from-library', actions: [] });
     const removing = await game.plan({ librarySongs: [], choices: { ...NO_CHOICES, removeFromGameSongIds: new Set(['a']) } });
-    expect(getSongPlan({ plan: removing, librarySongId: 'a' })?.actions).toMatchObject([{ kind: 'remove', at: ['dancedance.studio', 'Cheap Thrills'] }]);
+    expect(getSongPlan({ plan: removing, librarySongId: 'a' })?.actions).toMatchObject([{ kind: 'remove', at: ['superstep', 'Cheap Thrills'] }]);
   });
 
   it('is added again when the player deleted its folder', async () => {
     const game = await buildSyncedGame([CHEAP_THRILLS]);
     await game.songsFolder.removeFolder(game.getFolderPath('a'));
-    expect(getSongPlan({ plan: await game.plan({ librarySongs: [CHEAP_THRILLS] }), librarySongId: 'a' })?.actions).toMatchObject([{ kind: 'forget' }, { kind: 'add', to: ['dancedance.studio', 'Cheap Thrills'] }]);
+    expect(getSongPlan({ plan: await game.plan({ librarySongs: [CHEAP_THRILLS] }), librarySongId: 'a' })?.actions).toMatchObject([{ kind: 'forget' }, { kind: 'add', to: ['superstep', 'Cheap Thrills'] }]);
   });
 
   it('never touches a folder the player replaced, and installs again next to it', async () => {
@@ -144,7 +144,7 @@ describe('an installed song', () => {
     await game.songsFolder.removeFolder(folderPath);
     await game.songsFolder.writeText({ path: [...folderPath, 'their.ssc'], text: 'the player own song' });
     const plan = await game.plan({ librarySongs: [CHEAP_THRILLS] });
-    expect(getSongPlan({ plan, librarySongId: 'a' })?.actions).toMatchObject([{ kind: 'forget' }, { kind: 'add', to: ['dancedance.studio', 'Cheap Thrills (Sia)'] }]);
+    expect(getSongPlan({ plan, librarySongId: 'a' })?.actions).toMatchObject([{ kind: 'forget' }, { kind: 'add', to: ['superstep', 'Cheap Thrills (Sia)'] }]);
     await game.carryOut(plan);
     expect(await game.songsFolder.readText([...folderPath, 'their.ssc'])).toBe('the player own song');
   });
@@ -169,9 +169,9 @@ describe('an installed song', () => {
     const game = await buildSyncedGame([CHEAP_THRILLS]);
     const warmUpOptions = { librarySongs: [{ ...CHEAP_THRILLS, groupFolderName: 'Warm-up' }], layout: 'my-groups' as const };
     await game.carryOut(await game.plan(warmUpOptions));
-    expect(game.getFolderPath('a')).toEqual(['dancedance.studio - Warm-up', 'Cheap Thrills']);
+    expect(game.getFolderPath('a')).toEqual(['superstep - Warm-up', 'Cheap Thrills']);
     const plan = await game.plan({ librarySongs: [{ ...CHEAP_THRILLS, groupFolderName: null }], layout: 'my-groups' });
-    expect(getSongPlan({ plan, librarySongId: 'a' })?.actions).toMatchObject([{ kind: 'move', from: ['dancedance.studio - Warm-up', 'Cheap Thrills'], to: ['dancedance.studio - Ungrouped', 'Cheap Thrills'] }]);
+    expect(getSongPlan({ plan, librarySongId: 'a' })?.actions).toMatchObject([{ kind: 'move', from: ['superstep - Warm-up', 'Cheap Thrills'], to: ['superstep - Ungrouped', 'Cheap Thrills'] }]);
   });
 });
 

@@ -6,10 +6,10 @@ export type FolderLayout = 'one-group' | 'by-genre' | 'by-artist' | 'my-groups';
 
 export const FOLDER_LAYOUTS: readonly FolderLayout[] = ['one-group', 'by-genre', 'by-artist', 'my-groups'];
 
-/** Plain ASCII, like every folder name Sync writes (see getSafeFolderName): v3 draws "dancedance.studio · Pop", but a
+/** Plain ASCII, like every folder name Sync writes (see getSafeFolderName): v3 draws "superstep · Pop", but a
  * middle dot is missing from some Windows code pages StepMania opens folders through. */
-export const ONE_GROUP_NAME = 'dancedance.studio';
-export const CLASH_PREFIX = 'dancedance.studio - ';
+export const ONE_GROUP_NAME = 'superstep';
+export const CLASH_PREFIX = 'superstep - ';
 const UNKNOWN_GENRE_NAME = 'Other';
 const UNKNOWN_ARTIST_NAME = 'Unknown artist';
 const UNKNOWN_TITLE_NAME = 'Untitled';
@@ -48,7 +48,7 @@ export function getGroupBaseName({ layout, song }: { layout: FolderLayout; song:
 }
 
 /**
- * The player's groups are always prefixed ("dancedance.studio - Warm-up", "dancedance.studio - Ungrouped"): a group is
+ * The player's groups are always prefixed ("superstep - Warm-up", "superstep - Ungrouped"): a group is
  * named by the player, so a plain "Warm-up" could easily be mistaken for one of their own game folders.
  */
 function getMyGroupFolderName(groupFolderName: string | null): string {
@@ -58,7 +58,7 @@ function getMyGroupFolderName(groupFolderName: string | null): string {
 
 /**
  * Our group keeps its plain name unless the player already has a folder called that (compared without case); then
- * it becomes "dancedance.studio - <name>", so the player's folder and ours never mix.
+ * it becomes "superstep - <name>", so the player's folder and ours never mix.
  */
 export function getGroupName({ baseName, playerGroupNames }: { baseName: string; playerGroupNames: readonly string[] }): string {
   const playerNameKeys = new Set(playerGroupNames.map(getNameKey));

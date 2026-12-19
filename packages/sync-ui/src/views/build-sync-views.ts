@@ -216,7 +216,7 @@ function buildLayoutPreview({ layout, targetPathsBySongId, librarySongs }: { lay
 
 /**
  * The player's biggest groups with their song counts, then Ungrouped, which shows while it has songs. Every one of these
- * folders starts with the same "dancedance.studio - ", so the small tree leaves it off and names the groups as the site does.
+ * folders starts with the same "superstep - ", so the small tree leaves it off and names the groups as the site does.
  */
 function buildMyGroupsPreview({ targetPathsBySongId, librarySongs }: { targetPathsBySongId: ReadonlyMap<string, readonly string[]>; librarySongs: readonly LibrarySongDetails[] }): LayoutPreview {
   const groupedSongs = librarySongs.filter((song) => (song.groupFolderName ?? null) !== null);

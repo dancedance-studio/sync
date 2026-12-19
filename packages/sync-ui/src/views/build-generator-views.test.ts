@@ -67,10 +67,10 @@ describe('generator views', () => {
       { kind: 'generated-song', step: 'started', at: '2026-10-25T10:00:00.000Z', songTitle: 'Night Drive', generatorName: 'Tap Forge', folderPath: [] },
       { kind: 'generated-song', step: 'written', at: '2026-10-25T10:05:00.000Z', songTitle: 'Night Drive', generatorName: 'Tap Forge', folderPath: ['My generated songs', 'Night Drive'] },
       { kind: 'generated-song', step: 'failed', at: '2026-10-25T10:06:00.000Z', songTitle: 'Low Tide', generatorName: 'Tap Forge', folderPath: [], message: 'Tap Forge isn’t answering.' },
-      { librarySongId: 'v1', kind: 'added', at: '2026-10-25T10:07:00.000Z', folderPath: ['dancedance.studio', 'Paris'] },
+      { librarySongId: 'v1', kind: 'added', at: '2026-10-25T10:07:00.000Z', folderPath: ['superstep', 'Paris'] },
     ] });
     expect(entries.map((entry) => [entry.kind, `${entry.textBefore}${entry.highlightedText}${entry.textAfter}`, entry.summaryText])).toEqual([
-      ['added', 'Added Paris to dancedance.studio', 'Songs/dancedance.studio/Paris'],
+      ['added', 'Added Paris to superstep', 'Songs/superstep/Paris'],
       ['generate-failed', 'Couldn’t make Low Tide with Tap Forge', 'Tap Forge isn’t answering.'],
       ['generated', 'Made Night Drive with Tap Forge', 'In My generated songs'],
       ['generating', 'Started making Night Drive with Tap Forge', 'With Tap Forge'],

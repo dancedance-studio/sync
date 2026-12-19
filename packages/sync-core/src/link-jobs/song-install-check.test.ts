@@ -7,7 +7,7 @@ import { MemorySongsFolder } from '../songs-folder/memory-songs-folder';
 import type { ActivityEvent } from '../writing/sync-executor';
 import { checkSongInstall } from './song-install-check';
 
-const NIGHT_DRIVE_FOLDER = ['dancedance.studio', 'Night Drive'];
+const NIGHT_DRIVE_FOLDER = ['superstep', 'Night Drive'];
 const NIGHT_DRIVE: InstalledSong = {
   librarySongId: 'song_42', chartVersion: 'v1', installId: 'install-1', folderPath: NIGHT_DRIVE_FOLDER, chartHashesByFileName: { 'Night Drive.ssc': 'hash' },
   music: { fileName: 'music.ogg', videoFileName: 'video.mp4', shiftSeconds: 0 }, installedAt: '2026-11-21T10:00:00.000Z',
