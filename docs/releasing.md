@@ -187,3 +187,7 @@ With SignPath, step 2 of "Make a release" is:
 - **With SignPath, the uninstaller is still not signed.** NSIS makes it while building the installer, so it can't go
   through SignPath before the installer is assembled. Windows may warn when the app is uninstalled.
 - **The installer is about 130 MB**, mostly the Chromium runtime that Electron ships.
+- **The installer and parts of Windows still say "dancedance.studio Sync".** The installer's own window and its
+  standard pages, the program's file details and the Startup apps entry show the product name. The product name also
+  names the install folder, the program file and the data folder, so it stays until there is a plan for installed
+  copies.
