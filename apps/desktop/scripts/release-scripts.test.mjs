@@ -12,7 +12,7 @@ import { describeInstaller, getUpdateFileProblems, parseLatestYml } from './upda
 import { buildSigningRequestUrls, waitForSigningRequest } from './wait-for-signing.mjs';
 import { getWhatsNew } from './whats-new.mjs';
 
-const INSTALLER_NAME = 'dancedance-studio-Sync-Setup-0.2.0.exe';
+const INSTALLER_NAME = 'superstep-Sync-Setup-0.2.0.exe';
 
 /** latest.yml as electron-builder writes it for the unsigned installer. */
 function buildLatestYml({ sha512, size }) {
@@ -55,7 +55,7 @@ describe('the update files', () => {
       'latest.yml says the installer is 1234 bytes; it is 5678.',
       'latest.yml\'s file sha512 doesn\'t match the installer.',
     ]);
-    expect(getUpdateFileProblems({ manifest, installer: { ...installer, name: 'other.exe', size: 1234, sha512: 'old' }, expectedVersion: '0.2.0' })).toEqual(['latest.yml names dancedance-studio-Sync-Setup-0.2.0.exe, not the installer other.exe.', 'latest.yml lists no file named other.exe.']);
+    expect(getUpdateFileProblems({ manifest, installer: { ...installer, name: 'other.exe', size: 1234, sha512: 'old' }, expectedVersion: '0.2.0' })).toEqual(['latest.yml names superstep-Sync-Setup-0.2.0.exe, not the installer other.exe.', 'latest.yml lists no file named other.exe.']);
   });
 
   it('read quoted values and Windows line ends', () => {

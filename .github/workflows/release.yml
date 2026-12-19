@@ -173,7 +173,7 @@ jobs:
         working-directory: apps/desktop/release
         run: |
           node ../scripts/check-signature.mjs "$(ls *.exe)" --not-signed
-          node ../scripts/check-signature.mjs "app/dancedance.studio Sync.exe" --not-signed
+          node ../scripts/check-signature.mjs "app/superstep Sync.exe" --not-signed
           sha256sum *.exe *.blockmap latest.yml > SHA256SUMS.txt && cat SHA256SUMS.txt
       - if: needs.sign-app.result != 'success'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
@@ -353,6 +353,26 @@ jobs:
           # Empty for an unsigned release: then the installed app must have no signature either.
           EXPECTED_PUBLISHER: ${{ needs.build-installer.outputs.is-signed-app == 'true' && 'SignPath Foundation' || '' }}
         run: ./apps/desktop/scripts/check-installer.ps1 -Installer (Get-Item test-version/*.exe).FullName -Version $env:VERSION -ExpectedPublisher "$env:EXPECTED_PUBLISHER"
+      # Installed copies update themselves from the newest full release, so the test version must update that one: in the
+      # same install folder, and with the data folder (settings, sign-in, record of installed songs) it already uses.
+      - id: older-version
+        name: Download the newest full release, to update it
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag=$(gh release list --repo "$GITHUB_REPOSITORY" --exclude-drafts --exclude-pre-releases --limit 1 --json tagName --jq '.[0].tagName // ""')
+          if [ -z "$tag" ]; then
+            echo "::notice::This repo has no full release yet, so there is no update to check."
+            exit 0
+          fi
+          gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern '*.exe' --dir older-version
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+      - id: update
+        if: steps.older-version.outputs.tag != ''
+        name: Update the newest full release to the test version
+        shell: pwsh
+        run: ./apps/desktop/scripts/check-installer.ps1 -Installer (Get-Item test-version/*.exe).FullName -Version $env:VERSION -UpdateFrom (Get-Item older-version/*.exe).FullName
       - name: 'Tell #admins it is ready to ship'
         if: startsWith(github.ref, 'refs/tags/v')
         shell: bash
@@ -370,6 +390,8 @@ jobs:
             || (steps.installer-signature.outcome == 'failure' || steps.installer-not-signed.outcome == 'failure') && 'the installer''s signature'
             || steps.update-files.outcome == 'failure' && 'latest.yml and the checksums'
             || steps.install.outcome == 'failure' && (steps.install.outputs.failed-step || 'installing the test version')
+            || steps.older-version.outcome == 'failure' && 'downloading the newest full release'
+            || steps.update.outcome == 'failure' && (steps.update.outputs.failed-step || 'updating the newest full release')
             || 'getting the machine ready' }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
