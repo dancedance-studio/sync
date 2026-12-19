@@ -169,7 +169,7 @@ export class SyncController implements Omit<DesktopSyncBridge, 'onState'> {
   private record: InstalledSongsRecord = buildEmptyInstalledSongsRecord();
   private recordTurn: Promise<unknown> = Promise.resolve();
   private deviceToken: string | null = null;
-  /** The player's dancedance.studio tokens; null until read, or when dancedance.studio can't be reached. */
+  /** The player's superstep tokens; null until read, or when superstep can't be reached. */
   private tokenBalance: number | null = null;
   private signIn: DesktopSignIn = { kind: 'signed-out' };
   private foundGames: FoundGame[] = [];
@@ -285,7 +285,7 @@ export class SyncController implements Omit<DesktopSyncBridge, 'onState'> {
     const device = { deviceName: this.options.computerName, operatingSystem: this.options.systemName, appVersion: this.options.appVersion };
     const deviceCode = await startDeviceSignIn({ httpClient: this.httpClient, siteUrl: this.options.siteUrl, device }).catch(() => null);
     if (!deviceCode) {
-      this.problem = 'dancedance.studio can’t be reached right now. Check your internet connection, then choose "Get a new code".';
+      this.problem = 'superstep can’t be reached right now. Check your internet connection, then choose "Get a new code".';
       this.publish();
       return;
     }
@@ -713,7 +713,7 @@ export class SyncController implements Omit<DesktopSyncBridge, 'onState'> {
     this.reportSongKeys.add(getReportFileName(songKey));
   }
 
-  /** Spending a token happens on dancedance.studio, so the balance is read again after each dancedance.studio song. */
+  /** Spending a token happens on superstep, so the balance is read again after each superstep song. */
   private async refreshTokenBalance(): Promise<void> {
     if (this.deviceToken === null) return;
     this.tokenBalance = await this.buildClient().fetchAccount().then((account) => account.tokenBalance, () => this.tokenBalance);
@@ -721,8 +721,8 @@ export class SyncController implements Omit<DesktopSyncBridge, 'onState'> {
   }
 
   /**
-   * dancedance.studio's generator put the song in the library, so a sync installs it like any library song, with the music the
-   * player gave when the song still needs audio. The song is the one dancedance.studio named; an older dancedance.studio that names
+   * superstep's generator put the song in the library, so a sync installs it like any library song, with the music the
+   * player gave when the song still needs audio. The song is the one superstep named; an older superstep that names
    * none is matched by the song's facts.
    */
   private async addLibrarySongToGame({ job, librarySongId }: { job: SavedGeneratorJob; librarySongId: string | null }): Promise<void> {

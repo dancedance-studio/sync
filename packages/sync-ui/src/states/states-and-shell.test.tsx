@@ -13,14 +13,14 @@ describe('empty and error states', () => {
     const onAction = vi.fn();
     render(
       <>
-        <EmptyLibraryState libraryHref="https://dancedance.example/library" />
+        <EmptyLibraryState libraryHref="https://superstep.example/library" />
         <PermissionLostState onReconnect={onAction} />
         <SongsFolderMissingState previousSongsFolderPath={FAKE_GAME.songsFolderPath} onChooseFolder={onAction} />
         <DiskFullState neededSpaceText="48 MB" songCount={3} driveName="C:" onTryAgain={onAction} />
         <SongFolderLockedState songTitle="Watch Me Glow" onTryAgain={onAction} />
       </>,
     );
-    expect(screen.getByRole('link', { name: 'Browse the library' }).getAttribute('href')).toBe('https://dancedance.example/library');
+    expect(screen.getByRole('link', { name: 'Browse the library' }).getAttribute('href')).toBe('https://superstep.example/library');
     expect(screen.getByRole('heading', { name: 'Permission needed' })).toBeDefined();
     expect(screen.getByText(FAKE_GAME.songsFolderPath)).toBeDefined();
     expect(screen.getByText(/Nothing was half-written/).textContent).toContain('3 songs');
@@ -41,7 +41,7 @@ describe('empty and error states', () => {
 describe('PhoneStatusView', () => {
   it('shows status and counters but no Sync button', () => {
     render(<PhoneStatusView computerName="LIVING-ROOM-PC" gameName="StepMania 5 LTEK" overallStatus="synced" lastSyncText="2 hours ago" syncedCount={14} needsAudioCount={3} updateCount={2} songs={FAKE_SONG_ROWS.slice(0, 3)} />);
-    expect(screen.getByText('Syncing needs a computer.', { exact: false }).textContent).toBe('Syncing needs a computer. Open dancedance.studio Sync on LIVING-ROOM-PC, or open dancedance.studio/sync in a browser on a computer.');
+    expect(screen.getByText('Syncing needs a computer.', { exact: false }).textContent).toBe('Syncing needs a computer. Open superstep Sync on LIVING-ROOM-PC, or open dancedance.studio/sync in a browser on a computer.');
     expect(screen.queryByText(/Chrome|Edge/)).toBeNull();
     expect(screen.getAllByRole('listitem')).toHaveLength(3);
     expect(screen.queryByRole('button')).toBeNull();
@@ -76,7 +76,7 @@ describe('the Sync page header', () => {
   it('on the website, shows the eyebrow, the title and the router’s link to the intro, with no browser chip', () => {
     const onOpen = vi.fn((event: { preventDefault: () => void }) => { event.preventDefault(); });
     render(<SyncShell platform="website" currentScreen="generators" onNavigate={vi.fn()} aboutSyncLink={{ href: '/sync/about', onOpen }}><p>screen</p></SyncShell>);
-    expect(screen.getByText('dancedance.studio Sync')).toBeDefined();
+    expect(screen.getByText('superstep Sync')).toBeDefined();
     expect(screen.getByRole('heading', { level: 1, name: 'Sync to my game' })).toBeDefined();
     const aboutLink = screen.getByRole('link', { name: 'What Sync can do →' });
     expect(aboutLink.getAttribute('href')).toBe('/sync/about');
@@ -86,7 +86,7 @@ describe('the Sync page header', () => {
     expect(screen.getByRole('link', { name: 'Generators' }).getAttribute('aria-current')).toBe('page');
   });
 
-  it('in the desktop app, opens the intro on dancedance.studio in the browser', () => {
+  it('in the desktop app, opens the intro on superstep in the browser', () => {
     render(<SyncShell platform="desktop" currentScreen="songs" onNavigate={vi.fn()}><p>screen</p></SyncShell>);
     const aboutLink = screen.getByRole('link', { name: 'What Sync can do →' });
     expect(aboutLink.getAttribute('href')).toBe('https://dancedance.studio/sync/about');
@@ -96,7 +96,7 @@ describe('the Sync page header', () => {
   it('in the desktop app, is one slim row with a thin line under it: the eyebrow, then the link, and no big title', () => {
     render(<SyncShell platform="desktop" currentScreen="songs" onNavigate={vi.fn()}><p>screen</p></SyncShell>);
     const header = document.querySelector('.sv-sync-page-header--desktop');
-    expect([...(header?.children ?? [])].map((child) => child.textContent)).toEqual(['dancedance.studio Sync', 'What Sync can do →']);
+    expect([...(header?.children ?? [])].map((child) => child.textContent)).toEqual(['superstep Sync', 'What Sync can do →']);
     expect(document.querySelector('.sv-sync-display-title')).toBeNull();
     expect(screen.getByRole('heading', { level: 1 }).className).toBe('sv-sync-visually-hidden');
     expect(syncUiCss).toMatch(/\.sv-sync-page-header--desktop \{[^}]*border-bottom: 1px solid #1a1f2d;/);

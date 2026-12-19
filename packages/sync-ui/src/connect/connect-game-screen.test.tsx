@@ -61,11 +61,11 @@ describe('ConnectGameScreen', () => {
 });
 
 describe('SongsFolderPreview', () => {
-  it('shows every group of the player locked, and where dancedance.studio songs will go', () => {
+  it('shows every group of the player locked, and where superstep songs will go', () => {
     render(<SongsFolderPreview songsFolderPath="C:\\Games\\StepMania 5\\Songs" playerGroups={FAKE_PLAYER_GROUPS} layoutText="by genre" onChangeLayout={vi.fn()} onChooseAnotherFolder={vi.fn()} onContinue={vi.fn()} />);
     expect(screen.getByText('1,312 songs in 7 groups. We never touch them.')).toBeDefined();
     const groups = within(screen.getByRole('list', { name: 'Groups in your Songs folder' })).getAllByRole('listitem');
     expect(groups.filter((group) => group.textContent.includes('Yours — never touched'))).toHaveLength(FAKE_PLAYER_GROUPS.length);
-    expect(groups.at(-1)?.textContent).toContain('New dancedance.studio groups');
+    expect(groups.at(-1)?.textContent).toContain('New superstep groups');
   });
 });

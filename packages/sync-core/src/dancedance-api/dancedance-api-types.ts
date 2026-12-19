@@ -29,7 +29,7 @@ export interface SyncPartyList extends PartyListToSync {
 
 /** The signed-in player as GET /api/sync/me describes them. */
 export interface SyncAccount {
-  /** Each song made with dancedance.studio's generator spends one. */
+  /** Each song made with superstep's generator spends one. */
   tokenBalance: number;
   player: { handle: string; initial: string; avatarColor: string };
 }
@@ -57,7 +57,7 @@ export interface DeviceDescription {
 
 export class SignedOutError extends Error {
   constructor() {
-    super('This computer is signed out of dancedance.studio. Choose "Sign in" and type the new code on dancedance.studio/link.');
+    super('This computer is signed out of superstep. Choose "Sign in" and type the new code on dancedance.studio/link.');
     this.name = 'SignedOutError';
   }
 }

@@ -33,7 +33,7 @@ export type GeneratorJobStatus =
   /** The message is a full sentence for the player, with the generator's own reason when it gave one. */
   | { state: 'failed'; message: string }
   /**
-   * At most one file of each kind, always with a chart unless librarySongId is set. librarySongId: the library song dancedance.studio's
+   * At most one file of each kind, always with a chart unless librarySongId is set. librarySongId: the library song superstep's
    * own generator made (null from any other generator, which can't plant a library song).
    */
   | { state: 'done'; files: GeneratorFileLink[]; librarySongId: string | null };
@@ -76,7 +76,7 @@ function describeFailedJob({ body, generator }: { body: unknown; generator: Gene
   return `${generator.name} couldn’t make this song. Try again, or ask its maker why.`;
 }
 
-/** A song dancedance.studio's generator put in the library installs from the library, so its files aren't needed. */
+/** A song superstep's generator put in the library installs from the library, so its files aren't needed. */
 function parseDoneStatus({ body, generator, isFromDancedance }: { body: Record<string, unknown>; generator: GeneratorReference; isFromDancedance: boolean }): GeneratorJobStatus {
   const librarySongId = isFromDancedance ? getLibrarySongIdOrNull(body) : null;
   if (librarySongId !== null && !Array.isArray(body.files)) return { state: 'done', files: [], librarySongId };

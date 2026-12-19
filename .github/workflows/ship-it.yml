@@ -76,6 +76,6 @@ jobs:
           DOWNLOAD_URL: ${{ github.server_url }}/${{ github.repository }}/releases/latest
         run: |
           bash apps/desktop/scripts/get-whats-new.sh "v$VERSION" whats-new.md
-          DISCORD_MESSAGE="$(printf '**dancedance.studio Sync %s** is out.\n\n%s\n\nSync updates itself within a few hours. New to Sync? Get it here: <%s>' "$VERSION" "$(cat whats-new.md)" "$DOWNLOAD_URL")"
+          DISCORD_MESSAGE="$(printf '**superstep Sync %s** is out.\n\n%s\n\nSync updates itself within a few hours. New to Sync? Get it here: <%s>' "$VERSION" "$(cat whats-new.md)" "$DOWNLOAD_URL")"
           export DISCORD_MESSAGE
           bash apps/desktop/scripts/post-to-discord.sh announcements

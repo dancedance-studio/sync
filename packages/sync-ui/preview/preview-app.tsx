@@ -44,7 +44,7 @@ export function PreviewApp(): ReactElement {
   return (
     <>
       <div className="preview-controls">
-        <b>dancedance.studio Sync preview</b>
+        <b>superstep Sync preview</b>
         <label>Screen <select value={screen} onChange={(event) => { setScreen(event.target.value as PreviewScreen); }}>{PREVIEW_SCREENS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>
         <label>Frame <select value={platform} onChange={(event) => { setPlatform(event.target.value as SyncPlatform); }}><option value="website">Website</option><option value="desktop">Desktop app</option></select></label>
         <label>Sync <select value={syncPhase} onChange={(event) => { setSyncPhase(event.target.value as SyncPhase); }}><option value="idle">Idle</option><option value="syncing">Syncing</option><option value="finished">Finished · some need you</option><option value="finished-all">Finished · all synced</option></select></label>
@@ -61,7 +61,7 @@ function PreviewFrame({ platform, screen, children }: { platform: SyncPlatform; 
   if (platform === 'website') return <div className="preview-website-page">{children}</div>;
   return (
     <div className="preview-window">
-      <div className="preview-window-bar">dancedance.studio Sync</div>
+      <div className="preview-window-bar">superstep Sync</div>
       {children}
     </div>
   );
@@ -233,7 +233,7 @@ function AccountPreview(): ReactElement {
           <DesktopSignInScreen signIn={isSignedIn ? { kind: 'signed-in', playerName: 'Noa', computerName: 'LIVING-ROOM-PC' } : { kind: 'waiting-for-code', code: 'K7Q4ZP', expiresInText: '9:12', computerName: 'LIVING-ROOM-PC', systemName: 'Windows 11' }} onOpenLinkPage={noop} onGetNewCode={noop} onConnectGame={noop} />
         </div>
         <div className="preview-card">
-          <LinkCodeForm characters={characters} state={linkCodeState} computerText="LIVING-ROOM-PC · Windows 11 · dancedance.studio Sync 1.2" linkedComputerName="LIVING-ROOM-PC" onChangeCharacters={(next) => { setCharacters(next); setLinkCodeState('typing'); }} onSubmitCode={(code) => { setLinkCodeState(code === 'K7Q4ZP' ? 'great' : 'miss'); }} onLinkComputer={() => { setLinkCodeState('linked'); setIsSignedIn(true); }} onTryAgain={() => { setCharacters(['', '', '', '', '', '']); setLinkCodeState('typing'); }} />
+          <LinkCodeForm characters={characters} state={linkCodeState} computerText="LIVING-ROOM-PC · Windows 11 · superstep Sync 1.2" linkedComputerName="LIVING-ROOM-PC" onChangeCharacters={(next) => { setCharacters(next); setLinkCodeState('typing'); }} onSubmitCode={(code) => { setLinkCodeState(code === 'K7Q4ZP' ? 'great' : 'miss'); }} onLinkComputer={() => { setLinkCodeState('linked'); setIsSignedIn(true); }} onTryAgain={() => { setCharacters(['', '', '', '', '', '']); setLinkCodeState('typing'); }} />
         </div>
       </div>
       <h2 className="sv-sync-heading-2">Your linked computers</h2>

@@ -1,8 +1,10 @@
-# Windows installer for dancedance.studio Sync. Everything the app runs is already bundled into dist/ (esbuild and Vite);
+# Windows installer for superstep Sync. Everything the app runs is already bundled into dist/ (esbuild and Vite);
 # only electron-updater ships as a dependency.
 appId: studio.dancedance.sync
+# Not the shown name: productName names the install folder, the program file and the data folder with the player's
+# settings and sign-in (src/shared/app-name.ts), so it must not change without a plan for installed copies.
 productName: dancedance.studio Sync
-copyright: Copyright © dancedance.studio contributors. Apache-2.0.
+copyright: Copyright © superstep contributors. Apache-2.0.
 directories:
   output: release
   buildResources: build
@@ -14,7 +16,7 @@ asar: true
 # The website's "Open in Sync app" links (src/main/sync-link.ts). electron-builder writes this into the macOS app; on
 # Windows, build/installer.nsh registers it.
 protocols:
-  - name: dancedance.studio Sync link
+  - name: superstep Sync link
     schemes: [dancedance-sync]
 win:
   target:
@@ -30,8 +32,8 @@ nsis:
   createDesktopShortcut: true
   createStartMenuShortcut: true
   # An update renames the old shortcuts to this name (electron-builder keeps the previous name in the registry).
-  shortcutName: dancedance.studio Sync
-  uninstallDisplayName: dancedance.studio Sync
+  shortcutName: superstep Sync
+  uninstallDisplayName: superstep Sync
   include: build/installer.nsh
 publish:
   provider: github

@@ -244,15 +244,15 @@ export type LinkCodeState = 'typing' | 'miss' | 'great' | 'linked';
 /** Where an addon or generator runs: on this computer the music stays here, on the internet it is sent there. */
 export type ServiceLocationView = { kind: 'this-computer' } | { kind: 'internet'; address: string };
 
-/** dancedance.studio's own generator: always listed first, and used when the player doesn't pick another one. */
+/** superstep's own generator: always listed first, and used when the player doesn't pick another one. */
 export interface DancedanceGeneratorView {
   /** The player's tokens; null when Sync doesn't know them. */
   tokenCount: number | null;
   /** Where the player buys tokens, opened in their browser. */
   tokensHref: string;
-  /** What it can make; null while dancedance.studio can't be reached. */
+  /** What it can make; null while superstep can't be reached. */
   difficulties: readonly GeneratorDifficulty[] | null;
-  /** The sentence to agree to before the first song, since dancedance.studio receives the music too; null once agreed. */
+  /** The sentence to agree to before the first song, since superstep receives the music too; null once agreed. */
   musicUploadWarning: string | null;
 }
 

@@ -23,7 +23,7 @@ export interface RecordStore {
   save(record: InstalledSongsRecord): Promise<void>;
 }
 
-/** The parts of the dancedance.studio client a sync needs. */
+/** The parts of the superstep client a sync needs. */
 export interface SyncLibrary extends LibraryFiles {
   fetchLibrary(): Promise<LibrarySongDetails[]>;
   fetchFingerprint(librarySongId: string): Promise<AudioFingerprint>;
@@ -131,7 +131,7 @@ async function findAudioForSongsThatNeedIt(options: { ports: SyncPorts; settings
 }
 
 async function findAudioForLibrarySong({ ports, settings, song }: { ports: SyncPorts; settings: SyncSettings; song: LibrarySongDetails }): Promise<AudioSearchResult> {
-  if (!song.hasFingerprint) return { match: { kind: 'not-found', isWaitingForAddon: false }, addonMessages: ['dancedance.studio has no sound fingerprint for this song yet, so its audio can’t be checked.'], pageLinks: [] };
+  if (!song.hasFingerprint) return { match: { kind: 'not-found', isWaitingForAddon: false }, addonMessages: ['superstep has no sound fingerprint for this song yet, so its audio can’t be checked.'], pageLinks: [] };
   const fingerprint = await ports.library.fetchFingerprint(song.librarySongId);
   return findAudioForSong({
     song: { librarySongId: song.librarySongId, ...buildAddonSongFacts(song) },

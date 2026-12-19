@@ -39,7 +39,7 @@ class FakeLibrary implements SyncLibrary {
   }
 
   fetchPartyLists(): Promise<SyncPartyList[] | null> {
-    return this.isPartyListsDown ? Promise.reject(new Error('dancedance.studio answered with an error (503).')) : Promise.resolve(this.partyLists);
+    return this.isPartyListsDown ? Promise.reject(new Error('superstep answered with an error (503).')) : Promise.resolve(this.partyLists);
   }
 
   fetchFingerprint(librarySongId: string): Promise<AudioFingerprint> {

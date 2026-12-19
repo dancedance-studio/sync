@@ -1,6 +1,6 @@
 /*
- * dancedance.studio Sync screens. Every class starts with "sv-sync-" so the website's own styles and ours never clash.
- * Colours and type come from the dancedance.studio v3 visual system: arcade type, calm text, flat panels, soft neon glows.
+ * superstep Sync screens. Every class starts with "sv-sync-" so the website's own styles and ours never clash.
+ * Colours and type come from the superstep v3 visual system: arcade type, calm text, flat panels, soft neon glows.
  * Fonts are named here but never loaded: the website and the app load Rubik, Saira, Noto Sans JP and JetBrains Mono
  * themselves.
  */

@@ -2,11 +2,11 @@
 
 > Draft. It gets a legal review before it is announced anywhere.
 
-Every dancedance.studio song needs the player's own copy of the music. Sync looks in the player's music folders and in
+Every superstep song needs the player's own copy of the music. Sync looks in the player's music folders and in
 files they pick. An **addon** is a small web service, made by anyone, that can suggest other places the music might
 be: a file on the addon maker's own server, or a page the player can open (a store, a library).
 
-dancedance.studio doesn't list, host, review or recommend addons. Players add one by pasting its address, after a screen that
+superstep doesn't list, host, review or recommend addons. Players add one by pasting its address, after a screen that
 shows exactly what the addon will see.
 
 ## What an addon sees
@@ -20,7 +20,7 @@ For each song Sync asks about, an addon gets the song's facts only:
 | `album` | `"Afterimage"` or `null` |
 | `genre` | `"Electronic"` or `null` |
 | `lengthSeconds` | `201` or `null` |
-| `videoId` | the id of the song's video on dancedance.studio, or `null` |
+| `videoId` | the id of the song's video on superstep, or `null` |
 | `videoUrl` | that video's web address when the site gives one, else `null` |
 
 Never the player's account, name, IP-based identity beyond what any web request carries, files, other songs, or
@@ -182,7 +182,7 @@ There is nothing to compare a new song with, so Sync trusts the files a song sou
 addon.
 
 Sync keeps which addon found the music, and the link the player typed (none for a search), with the made song, for
-"How it was made". It keeps them on the player's computer only and doesn't send them to dancedance.studio. Sync never
+"How it was made". It keeps them on the player's computer only and doesn't send them to superstep. Sync never
 reads anything out of the link itself: the song's facts, `videoId` among them, come only from the addon's answer.
 
 ### Links from the website

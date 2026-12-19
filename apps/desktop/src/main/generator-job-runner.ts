@@ -28,7 +28,7 @@ import {
 
 const CANCEL_CHECK_EVERY_MILLISECONDS = 250;
 
-/** A generator as a job needs it: set up as the player has it now, with the sign-in only for dancedance.studio's own. */
+/** A generator as a job needs it: set up as the player has it now, with the sign-in only for superstep's own. */
 export interface JobGenerator {
   generator: InstalledGenerator;
   signIn: GeneratorSignIn | null;
@@ -53,11 +53,11 @@ export interface GeneratorJobRunnerDependencies {
   writeSong(options: { request: GeneratedSongRequest; librarySongChoice: LibrarySongChoice | null }): Promise<GeneratedSongWriteResult>;
   /** Keeps "How it was made" for the song. */
   saveReport(options: { songKey: string; reportText: string }): Promise<void>;
-  /** Adds a song dancedance.studio already has to the player's library (free); throws with the site's sentence when it can't. */
+  /** Adds a song superstep already has to the player's library (free); throws with the site's sentence when it can't. */
   addSongToLibrary(librarySongId: string): Promise<void>;
   /**
-   * dancedance.studio's generator made the song: it is in the library, so a sync installs it, with the player's music.
-   * librarySongId is the song dancedance.studio said it is; null when it didn't say, and Sync finds the song by its facts.
+   * superstep's generator made the song: it is in the library, so a sync installs it, with the player's music.
+   * librarySongId is the song superstep said it is; null when it didn't say, and Sync finds the song by its facts.
    */
   addLibrarySongToGame(options: { job: SavedGeneratorJob; librarySongId: string | null }): Promise<void>;
   logActivity(event: GeneratedSongActivityEvent): Promise<void>;
@@ -83,7 +83,7 @@ export interface GeneratorJobStart {
 
 /**
  * Makes songs with generators: sends the music, asks how each job goes (again after a restart), collects the files and
- * writes the song, or for dancedance.studio's own generator, lets the library install it. Every step is saved and goes to the
+ * writes the song, or for superstep's own generator, lets the library install it. Every step is saved and goes to the
  * Activity log. Jobs run in the background; the screens follow them through `jobs`.
  */
 export class GeneratorJobRunner {
@@ -117,7 +117,7 @@ export class GeneratorJobRunner {
     const { manifest } = jobGenerator.generator;
     const now = this.dependencies.getNow();
     await this.saveJob({
-      jobKey: start.jobKey, generatorBaseUrl: start.generatorBaseUrl, generatorId: manifest.id, generatorName: jobGenerator.isDancedance ? 'dancedance.studio generator' : manifest.name, generatorVersion: manifest.version, isDancedance: jobGenerator.isDancedance,
+      jobKey: start.jobKey, generatorBaseUrl: start.generatorBaseUrl, generatorId: manifest.id, generatorName: jobGenerator.isDancedance ? 'superstep generator' : manifest.name, generatorVersion: manifest.version, isDancedance: jobGenerator.isDancedance,
       jobId: null, song: start.song, difficulties: [...start.difficulties], state: 'sending', progress: null, stage: null, retryAfterSeconds: 10, message: null, libraryChoice: null, result: null,
       playerMusicLocation: start.playerMusicLocation, playerVideoLocation: start.playerVideoLocation, collectedFilesLocation: null, siteRequest: start.siteRequest, source: start.source, startedAt: now, updatedAt: now,
     });
@@ -163,7 +163,7 @@ export class GeneratorJobRunner {
     await this.waitAndFinish(job.jobKey);
   }
 
-  /** Only dancedance.studio's generator may answer with a library song: Sync adds it to the library, and no token is spent. */
+  /** Only superstep's generator may answer with a library song: Sync adds it to the library, and no token is spent. */
   private async handleExistingSong({ job, message, librarySongId }: { job: SavedGeneratorJob; message: string; librarySongId: string | null }): Promise<void> {
     if (!job.isDancedance || librarySongId === null) {
       await this.finishJob({ job, changes: { state: 'failed', message }, step: 'failed' });

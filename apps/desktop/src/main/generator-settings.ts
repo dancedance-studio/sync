@@ -21,7 +21,7 @@ import type { JobGenerator } from './generator-job-runner';
 import { getStartCommandFolder, type LocalProgramStarter } from './local-program-starter';
 
 const DANCEDANCE_GENERATOR_PATH = '/api/generator';
-const DANCEDANCE_GENERATOR_NAME = 'dancedance.studio generator';
+const DANCEDANCE_GENERATOR_NAME = 'superstep generator';
 
 /** What the player sees in the app's own dialog before Sync may run a command. */
 export interface StartCommandConfirmation {
@@ -35,7 +35,7 @@ export interface GeneratorSettingsOptions {
   starter: LocalProgramStarter;
   siteUrl: string;
   getDeviceToken(): string | null;
-  /** The player's dancedance.studio tokens; null when not known. */
+  /** The player's superstep tokens; null when not known. */
   getTokenBalance(): number | null;
   getSettings(): DesktopSettings;
   saveSettings(settings: DesktopSettings): Promise<void>;
@@ -44,7 +44,7 @@ export interface GeneratorSettingsOptions {
 }
 
 /**
- * The player's generators: dancedance.studio's own (built in, signed in with the device token, always first) and the community
+ * The player's generators: superstep's own (built in, signed in with the device token, always first) and the community
  * generators they added, with the music upload consent kept per generator, and the start commands of programs on this
  * computer.
  */
@@ -59,7 +59,7 @@ export class GeneratorSettings {
     this.dancedanceBaseUrl = getServiceBaseUrl({ address: `${options.siteUrl.replace(/\/+$/, '')}${DANCEDANCE_GENERATOR_PATH}`, serviceName: 'generator' });
   }
 
-  /** Reads what dancedance.studio's generator makes; while it can't be reached, the screens say so. */
+  /** Reads what superstep's generator makes; while it can't be reached, the screens say so. */
   async loadDancedanceGenerator(): Promise<void> {
     const signIn = this.getDancedanceSignIn();
     if (!signIn) return;
@@ -69,10 +69,10 @@ export class GeneratorSettings {
 
   buildDancedanceGeneratorView(): DancedanceGeneratorView {
     const hasConsent = this.options.getSettings().dancedanceMusicUploadConsentedAt !== null;
-    return { tokenCount: this.options.getTokenBalance(), tokensHref: `${this.options.siteUrl}/tokens`, difficulties: this.dancedanceManifest?.difficulties ?? null, musicUploadWarning: hasConsent ? null : `Your music file will be sent to dancedance.studio (${this.dancedanceBaseUrl}).` };
+    return { tokenCount: this.options.getTokenBalance(), tokensHref: `${this.options.siteUrl}/tokens`, difficulties: this.dancedanceManifest?.difficulties ?? null, musicUploadWarning: hasConsent ? null : `Your music file will be sent to superstep (${this.dancedanceBaseUrl}).` };
   }
 
-  /** The generator a job was started with. The sign-in goes to dancedance.studio's own generator only. */
+  /** The generator a job was started with. The sign-in goes to superstep's own generator only. */
   findJobGenerator(baseUrl: string): JobGenerator | null {
     if (baseUrl === this.dancedanceBaseUrl) return { generator: this.buildDancedanceGenerator(this.dancedanceManifest ?? buildDancedanceFallbackManifest()), signIn: this.getDancedanceSignIn(), isDancedance: true };
     const generator = this.options.getSettings().generators.find((candidate) => candidate.baseUrl === baseUrl);
@@ -96,7 +96,7 @@ export class GeneratorSettings {
     try {
       const confirmedCommand = startCommand === null ? null : await this.confirmStartCommand({ baseUrl: getServiceBaseUrl({ address, serviceName: 'generator' }), command: startCommand });
       const { baseUrl, manifest } = await fetchGeneratorManifest({ httpClient: this.options.httpClient, address });
-      if (baseUrl === this.dancedanceBaseUrl) throw new Error('This is dancedance.studio’s own generator. It is always there, at the top of Generators.');
+      if (baseUrl === this.dancedanceBaseUrl) throw new Error('This is superstep’s own generator. It is always there, at the top of Generators.');
       this.lookedUpGeneratorsByAddress.set(address, { baseUrl, manifest, startCommand: confirmedCommand });
       return { kind: 'found', generator: buildGeneratorInstallPreview({ address, baseUrl, manifest, startCommand: confirmedCommand }) };
     } catch (error) {
@@ -159,13 +159,13 @@ export class GeneratorSettings {
 
   private async getDancedanceGeneratorForNewSong(hasAgreedToMusicUpload: boolean): Promise<JobGenerator> {
     const signIn = this.getDancedanceSignIn();
-    if (!signIn) throw new Error('Sign in to dancedance.studio first, so the song can go to your library.');
-    if (this.options.getTokenBalance() === 0) throw new Error('You have no tokens left. Buy tokens on dancedance.studio, or pick a community generator.');
+    if (!signIn) throw new Error('Sign in to superstep first, so the song can go to your library.');
+    if (this.options.getTokenBalance() === 0) throw new Error('You have no tokens left. Buy tokens on superstep, or pick a community generator.');
     if (!this.dancedanceManifest) await this.loadDancedanceGenerator();
-    if (!this.dancedanceManifest) throw new Error('dancedance.studio can’t be reached right now. Check your internet connection, then try again.');
+    if (!this.dancedanceManifest) throw new Error('superstep can’t be reached right now. Check your internet connection, then try again.');
     const settings = this.options.getSettings();
     if (settings.dancedanceMusicUploadConsentedAt === null) {
-      if (!hasAgreedToMusicUpload) throw new Error('Agree to send your music to dancedance.studio first, or use a generator on this computer.');
+      if (!hasAgreedToMusicUpload) throw new Error('Agree to send your music to superstep first, or use a generator on this computer.');
       await this.options.saveSettings({ ...settings, dancedanceMusicUploadConsentedAt: this.options.getNow() });
     }
     return { generator: this.buildDancedanceGenerator(this.dancedanceManifest), signIn, isDancedance: true };
@@ -196,7 +196,7 @@ export class GeneratorSettings {
   }
 }
 
-/** Enough to go on asking about a dancedance.studio job after a restart, before dancedance.studio's manifest is read again. */
+/** Enough to go on asking about a superstep job after a restart, before superstep's manifest is read again. */
 function buildDancedanceFallbackManifest(): GeneratorManifest {
-  return { protocol: 1, kind: 'generator', id: 'dancedance.generator', name: DANCEDANCE_GENERATOR_NAME, version: '', author: 'dancedance.studio', description: '', options: [], difficulties: GENERATOR_DIFFICULTIES, musicTypes: ['audio/ogg'], usesVideo: false, maxMusicBytes: MAX_GENERATOR_MUSIC_BYTES };
+  return { protocol: 1, kind: 'generator', id: 'dancedance.generator', name: DANCEDANCE_GENERATOR_NAME, version: '', author: 'superstep', description: '', options: [], difficulties: GENERATOR_DIFFICULTIES, musicTypes: ['audio/ogg'], usesVideo: false, maxMusicBytes: MAX_GENERATOR_MUSIC_BYTES };
 }

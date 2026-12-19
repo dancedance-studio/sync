@@ -24,7 +24,7 @@ function renderHomeScreen(overrides: Partial<SyncHomeScreenProps> = {}): SyncHom
 }
 
 function getVisibleTitles(): string[] {
-  const list = screen.getByRole('list', { name: 'Your dancedance.studio songs' });
+  const list = screen.getByRole('list', { name: 'Your superstep songs' });
   return within(list).getAllByRole('button', { name: /— details$/ }).map((button) => button.textContent);
 }
 

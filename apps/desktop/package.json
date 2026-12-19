@@ -3,7 +3,7 @@
   "productName": "dancedance.studio Sync",
   "version": "0.2.0",
   "private": true,
-  "description": "dancedance.studio Sync for Windows: your library's songs in your own StepMania, lined up with your own music.",
+  "description": "superstep Sync for Windows: your library's songs in your own StepMania, lined up with your own music.",
   "license": "Apache-2.0",
   "main": "dist/main/main.cjs",
   "scripts": {
@@ -31,6 +31,6 @@
     "vite": "^8.3.5",
     "vitest": "^5.0.5"
   },
-  "author": "dancedance.studio",
+  "author": "superstep",
   "homepage": "https://dancedance.studio"
 }

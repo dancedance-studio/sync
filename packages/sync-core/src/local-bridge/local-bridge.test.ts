@@ -71,7 +71,7 @@ function getJson(response: LocalBridgeResponse): Record<string, unknown> {
   return response.body.value as Record<string, unknown>;
 }
 
-describe('the local bridge refuses everyone but the paired dancedance.studio site', () => {
+describe('the local bridge refuses everyone but the paired superstep site', () => {
   it('refuses another website, without the CORS headers its page would need to read the answer', async () => {
     const { send, pairBrowser } = await buildBridge();
     const token = await pairBrowser();

@@ -7,7 +7,7 @@ export type GeneratedSongActivityStep =
   | 'resumed'
   /** The song is in "My generated songs" in the game. */
   | 'written'
-  /** dancedance.studio's generator made it: it is in the library and installs with a sync. */
+  /** superstep's generator made it: it is in the library and installs with a sync. */
   | 'added-to-library'
   /** The same song was in the library and the player kept that one. */
   | 'kept-library-song'

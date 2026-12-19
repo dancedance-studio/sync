@@ -27,7 +27,7 @@ const LIBRARY_SONG = {
   groupColorKey: 'green',
 };
 
-/** Answers by URL, as the dancedance.studio API does (shapes recorded from the site's own API tests). */
+/** Answers by URL, as the superstep API does (shapes recorded from the site's own API tests). */
 class RecordedApi implements HttpClient {
   readonly requests: HttpRequest[] = [];
   constructor(private readonly answersByUrl: Record<string, HttpResponse<unknown>>) {}
@@ -129,15 +129,15 @@ describe('DancedanceClient', () => {
     await expect(client.fetchSongFiles({ librarySongId: 'song_9', chartVersion: 'x' })).rejects.toThrow(new DancedanceApiError({ status: 404, message: 'This song is not in your library. Sync again to get your current list of songs.' }));
   });
 
-  it('adds a song dancedance.studio already has to the library, passing on the site’s sentence when it can’t', async () => {
+  it('adds a song superstep already has to the library, passing on the site’s sentence when it can’t', async () => {
     const api = new RecordedApi({
       'POST https://dancedance.studio/api/sync/library/song_7': { status: 200, body: { isAdded: true } },
-      'POST https://dancedance.studio/api/sync/library/song_9': { status: 404, body: { error: 'This song isn’t in dancedance.studio.' } },
+      'POST https://dancedance.studio/api/sync/library/song_9': { status: 404, body: { error: 'This song isn’t in superstep.' } },
     });
     const client = new DancedanceClient({ httpClient: api, siteUrl: SITE_URL, deviceToken: 'device-token' });
     await client.addToLibrary('song_7');
     expect(api.requests[0]).toMatchObject({ method: 'POST', headers: { Authorization: 'Bearer device-token' }, jsonBody: undefined });
-    await expect(client.addToLibrary('song_9')).rejects.toThrow(new DancedanceApiError({ status: 404, message: 'This song isn’t in dancedance.studio.' }));
+    await expect(client.addToLibrary('song_9')).rejects.toThrow(new DancedanceApiError({ status: 404, message: 'This song isn’t in superstep.' }));
   });
 
   it('reads the player’s token balance, and asks to sign in again on 401', async () => {
@@ -211,7 +211,7 @@ describe('reading party lists', () => {
 
   it('answers null for a site without party lists, so the sync goes on without them', async () => {
     const notFound = new RecordedApi({ 'GET https://dancedance.studio/api/sync/party-lists': { status: 404, body: '<!doctype html><title>Not found</title>' } });
-    const webPage = new RecordedApi({ 'GET https://dancedance.studio/api/sync/party-lists': { status: 200, body: '<!doctype html><title>dancedance.studio</title>' } });
+    const webPage = new RecordedApi({ 'GET https://dancedance.studio/api/sync/party-lists': { status: 200, body: '<!doctype html><title>superstep</title>' } });
     expect(await new DancedanceClient({ httpClient: notFound, siteUrl: SITE_URL, deviceToken: null }).fetchPartyLists()).toBeNull();
     expect(await new DancedanceClient({ httpClient: webPage, siteUrl: SITE_URL, deviceToken: null }).fetchPartyLists()).toBeNull();
   });

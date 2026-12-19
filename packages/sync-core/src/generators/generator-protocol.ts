@@ -63,7 +63,7 @@ export type GeneratorStartResult =
   | { kind: 'started'; job: GeneratorJob }
   /**
    * 409: the song already exists, or is being made right now. The message is a full sentence for the player.
-   * librarySongId is set only by dancedance.studio's own generator: add that library song instead.
+   * librarySongId is set only by superstep's own generator: add that library song instead.
    */
   | { kind: 'already-exists'; message: string; librarySongId: string | null };
 
@@ -98,12 +98,12 @@ export function buildGeneratorJobRequestBody({ song, difficulties, optionValues 
 
 export type GeneratorCancelResult =
   | { kind: 'cancelled' }
-  /** Too late to stop it (dancedance.studio's generator still makes the song and spends the token). A sentence for the player. */
+  /** Too late to stop it (superstep's generator still makes the song and spends the token). A sentence for the player. */
   | { kind: 'not-cancelled'; message: string }
   /** No answer Sync understands (offline, an error page): the job may or may not have stopped. */
   | { kind: 'unknown' };
 
-/** librarySongId is trusted only from dancedance.studio's own generator (isFromDancedance), so another can't plant a library song. */
+/** librarySongId is trusted only from superstep's own generator (isFromDancedance), so another can't plant a library song. */
 export function parseStartJobAnswer({ answer, generator, isFromDancedance }: { answer: HttpResponse<unknown>; generator: GeneratorReference; isFromDancedance: boolean }): GeneratorStartResult {
   const { status, body } = answer;
   if (status === 409) return { kind: 'already-exists', message: describeExistingSong({ body, generatorName: generator.name }), librarySongId: isFromDancedance ? getLibrarySongIdOrNull(body) : null };
@@ -136,7 +136,7 @@ function describeExistingSong({ body, generatorName }: { body: unknown; generato
   return getGeneratorErrorSentence(body) ?? `${generatorName} already has this song, or is making it right now.`;
 }
 
-/** A library song id in a generator's answer; only ever trusted from dancedance.studio's own generator. */
+/** A library song id in a generator's answer; only ever trusted from superstep's own generator. */
 export function getLibrarySongIdOrNull(body: unknown): string | null {
   const librarySongId = isRecord(body) ? body.librarySongId : undefined;
   return typeof librarySongId === 'string' && LIBRARY_SONG_ID_PATTERN.test(librarySongId) ? librarySongId : null;

@@ -19,6 +19,11 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $ProductName = 'dancedance.studio Sync'
+# The name in this user's apps list (uninstallDisplayName in electron-builder.yml); the program file and its details
+# keep $ProductName.
+$UninstallDisplayName = 'superstep Sync'
+# Older installers listed Sync under $ProductName, so a copy from one of them must also count as already installed.
+$UninstallDisplayNames = @($UninstallDisplayName, $ProductName)
 $UninstallEntries = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*'
 $ScriptsFolder = $PSScriptRoot
 $WaitSeconds = 300
@@ -37,7 +42,7 @@ function Invoke-CheckStep([string] $StepName, [scriptblock] $Check) {
 }
 
 function Get-SyncUninstallEntry {
-  Get-ItemProperty -Path $UninstallEntries -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -eq $ProductName } | Select-Object -First 1
+  Get-ItemProperty -Path $UninstallEntries -ErrorAction SilentlyContinue | Where-Object { $UninstallDisplayNames -contains $_.DisplayName } | Select-Object -First 1
 }
 
 # Runs a program and waits for it, but never forever; returns its exit code (and its output, with -OutputFile).
@@ -66,11 +71,12 @@ $script:InstallFolder = ''
 $script:AppPath = ''
 
 Invoke-CheckStep 'silent per-user install' {
-  if (Get-SyncUninstallEntry) { throw "$ProductName is already installed on this machine; the check needs a clean one." }
+  if (Get-SyncUninstallEntry) { throw "$UninstallDisplayName is already installed on this machine; the check needs a clean one." }
   $exitCode = Invoke-Program -FilePath $Installer -Arguments @('/S')
   if ($exitCode -ne 0) { throw "The installer ended with exit code $exitCode." }
   $entry = Get-SyncUninstallEntry
-  if (-not $entry) { throw "The installer added no $ProductName to this user's apps." }
+  if (-not $entry) { throw "The installer added no $UninstallDisplayName to this user's apps." }
+  if ($entry.DisplayName -cne $UninstallDisplayName) { throw "Windows lists it as '$($entry.DisplayName)', not '$UninstallDisplayName'." }
   if ($entry.DisplayVersion -ne $Version) { throw "Windows lists version $($entry.DisplayVersion), not $Version." }
   if ($entry.QuietUninstallString -notmatch '^"([^"]+)"') { throw "The uninstall command looks wrong: $($entry.QuietUninstallString)" }
   $script:UninstallerPath = $Matches[1]

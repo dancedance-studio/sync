@@ -25,7 +25,7 @@ export interface GeneratorUploadFile {
   bytes: number;
 }
 
-/** What every call to a generator needs. signIn is set by the app for dancedance.studio's own generator only. */
+/** What every call to a generator needs. signIn is set by the app for superstep's own generator only. */
 export interface GeneratorCallOptions {
   httpClient: HttpClient;
   generator: InstalledGenerator;
@@ -43,7 +43,7 @@ export interface StartGeneratorJobOptions extends Omit<GeneratorCallOptions, 'ht
   video: GeneratorUploadFile | null;
 }
 
-/** librarySongId: the library song dancedance.studio's own generator made; null from any other generator. */
+/** librarySongId: the library song superstep's own generator made; null from any other generator. */
 export type GeneratorJobOutcome = { kind: 'done'; files: GeneratorFileLink[]; librarySongId: string | null } | { kind: 'cancelled'; cancelResult: GeneratorCancelResult };
 
 export interface WaitForGeneratorJobOptions extends GeneratorCallOptions {

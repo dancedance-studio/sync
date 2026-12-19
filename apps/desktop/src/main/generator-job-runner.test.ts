@@ -22,10 +22,10 @@ import {
 import { GeneratorJobRunner, type GeneratorJobStart, type JobGenerator } from './generator-job-runner';
 
 const COMMUNITY_ADDRESS = 'http://127.0.0.1:7700';
-const DANCEDANCE_ADDRESS = 'https://dancedance.example.com/api/generator';
-const SIGN_IN = { siteUrl: 'https://dancedance.example.com', deviceToken: 'device-token-1' };
+const DANCEDANCE_ADDRESS = 'https://superstep.example.com/api/generator';
+const SIGN_IN = { siteUrl: 'https://superstep.example.com', deviceToken: 'device-token-1' };
 const MANIFEST: GeneratorManifest = { protocol: 1, kind: 'generator', id: 'stepcat.tap-forge', name: 'Tap Forge', version: '1.2.0', author: '@stepcat', description: '', difficulties: ['Easy', 'Medium'], musicTypes: ['audio/ogg'], usesVideo: false, maxMusicBytes: 1_000_000, options: [] };
-const DANCEDANCE_MANIFEST: GeneratorManifest = { ...MANIFEST, id: 'dancedance.generator', name: 'dancedance.studio' };
+const DANCEDANCE_MANIFEST: GeneratorManifest = { ...MANIFEST, id: 'dancedance.generator', name: 'superstep' };
 const CHART_TEXT = ['#TITLE:Night Drive;', '#OFFSET:0;', '#BPMS:0=120;', '', '#NOTEDATA:;', '#STEPSTYPE:dance-single;', '#DIFFICULTY:Easy;', '#NOTES:', '1000', ';', ''].join('\n');
 const NIGHT_DRIVE = { title: 'Night Drive', artist: 'Lumen Park', album: null, genre: null, lengthSeconds: 201, videoId: null };
 
@@ -107,7 +107,7 @@ class FakeApp {
       },
       saveReport: ({ songKey, reportText }) => { this.reportsBySongKey.set(songKey, reportText); return Promise.resolve(); },
       addSongToLibrary: (librarySongId) => {
-        if (librarySongId === 'song_unknown') return Promise.reject(new Error('This song isn’t in dancedance.studio.'));
+        if (librarySongId === 'song_unknown') return Promise.reject(new Error('This song isn’t in superstep.'));
         this.songsAddedToLibrary.push(librarySongId);
         return Promise.resolve();
       },
@@ -198,7 +198,7 @@ describe('GeneratorJobRunner', () => {
     expect(getGeneratedSongs(app.record)[0]?.source).toBeNull();
   });
 
-  it('sends dancedance.studio’s generator the device token, and lets the library install its song instead of writing it', async () => {
+  it('sends superstep’s generator the device token, and lets the library install its song instead of writing it', async () => {
     const app = new FakeApp();
     app.routeFinishedJob({ address: DANCEDANCE_ADDRESS });
     app.generators.route({ method: 'GET', url: `${DANCEDANCE_ADDRESS}/jobs/job-a1`, answer: { status: 200, body: { state: 'done', librarySongId: 'song_9' } } });
@@ -206,7 +206,7 @@ describe('GeneratorJobRunner', () => {
     await runner.initialize();
     await runner.startJob(buildStart({ generatorBaseUrl: DANCEDANCE_ADDRESS }));
     await waitUntil(() => runner.jobs[0]?.state === 'done');
-    expect(runner.jobs[0]).toMatchObject({ isDancedance: true, generatorName: 'dancedance.studio generator', result: 'added-to-library' });
+    expect(runner.jobs[0]).toMatchObject({ isDancedance: true, generatorName: 'superstep generator', result: 'added-to-library' });
     expect(app.librarySongsAddedForJobs).toEqual([['job-1', 'song_9']]);
     expect(app.songsAddedToLibrary).toEqual(['song_9']);
     expect(getGeneratedSongs(app.record)).toEqual([]);
@@ -224,7 +224,7 @@ describe('GeneratorJobRunner', () => {
     expect(app.generators.requests.some((request) => 'Authorization' in request.headers)).toBe(false);
   });
 
-  it('finds the library song by its facts when dancedance.studio’s done answer doesn’t name it', async () => {
+  it('finds the library song by its facts when superstep’s done answer doesn’t name it', async () => {
     const app = new FakeApp();
     app.routeFinishedJob({ address: DANCEDANCE_ADDRESS });
     const runner = app.buildRunner();
@@ -233,17 +233,17 @@ describe('GeneratorJobRunner', () => {
     expect(app.librarySongsAddedForJobs).toEqual([['job-1', null]]);
   });
 
-  it('fails with the site’s sentence when the song dancedance.studio named can’t be added to the library', async () => {
+  it('fails with the site’s sentence when the song superstep named can’t be added to the library', async () => {
     const app = new FakeApp();
     app.generators.route({ method: 'POST', url: `${DANCEDANCE_ADDRESS}/jobs`, answer: { status: 409, body: { error: 'This song is already in the library.', librarySongId: 'song_unknown' } } });
     const runner = app.buildRunner();
     await runner.startJob(buildStart({ generatorBaseUrl: DANCEDANCE_ADDRESS }));
     await waitUntil(() => runner.jobs[0]?.state === 'failed');
-    expect(runner.jobs[0]?.message).toBe('This song isn’t in dancedance.studio.');
+    expect(runner.jobs[0]?.message).toBe('This song isn’t in superstep.');
     expect(app.librarySongsAddedForJobs).toEqual([]);
   });
 
-  it('adds the library song when dancedance.studio already has the song, so no token is spent', async () => {
+  it('adds the library song when superstep already has the song, so no token is spent', async () => {
     const app = new FakeApp();
     app.generators.route({ method: 'POST', url: `${DANCEDANCE_ADDRESS}/jobs`, answer: { status: 409, body: { error: 'This song is already in the library.', librarySongId: 'song_7' } } });
     const runner = app.buildRunner();

@@ -1,7 +1,7 @@
 {
   "name": "@dancedance/sync-core",
   "version": "0.1.0",
-  "description": "The dancedance.studio Sync engine: sync plan, folder layout, owned folders, .ssc editing and audio matching.",
+  "description": "The superstep Sync engine: sync plan, folder layout, owned folders, .ssc editing and audio matching.",
   "license": "Apache-2.0",
   "type": "module",
   "exports": {
