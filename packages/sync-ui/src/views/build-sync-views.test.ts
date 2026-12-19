@@ -4,7 +4,7 @@ import { buildActivityEntries, buildLayoutViews, buildSongDetailsById, buildSong
 
 const CHEAP_THRILLS: LibrarySongDetails = { librarySongId: 'a', slug: 'cheap-thrills', title: 'Cheap Thrills', artist: 'Sia', album: null, genre: 'Pop', lengthSeconds: 224, levels: [2, 4, 6, 9, null], bpm: 90, videoId: null, chartVersion: 'v1', imageKinds: [], hasFingerprint: true };
 const BUNNY: LibrarySongDetails = { ...CHEAP_THRILLS, librarySongId: 'b', slug: 'bunny', title: 'Big Buck Bunny', artist: 'Blender', genre: 'Electronic' };
-const RECORD = withInstalledSong({ record: buildEmptyInstalledSongsRecord(), installedSong: { librarySongId: 'a', chartVersion: 'v1', installId: 'i', folderPath: buildSongsPath('dancedance.studio', 'Cheap Thrills'), chartHashesByFileName: {}, music: { fileName: 'music.ogg', shiftSeconds: 0.5 }, installedAt: '2026-10-24T10:00:00Z' } });
+const RECORD = withInstalledSong({ record: buildEmptyInstalledSongsRecord(), installedSong: { librarySongId: 'a', chartVersion: 'v1', installId: 'i', folderPath: buildSongsPath('superstep', 'Cheap Thrills'), chartHashesByFileName: {}, music: { fileName: 'music.ogg', shiftSeconds: 0.5 }, installedAt: '2026-10-24T10:00:00Z' } });
 
 function buildInput(overrides: Partial<SongViewInput> = {}): SongViewInput {
   return {
@@ -36,7 +36,7 @@ describe('song views', () => {
   it('describes the timing shift and where the song lives', () => {
     const details = buildSongDetailsById(buildInput());
     expect(details.a?.audioMatch.timingText).toBe('Moved the steps 0.50 s later to fit your copy.');
-    expect(details.a?.gameFolderPath).toBe('Songs/dancedance.studio/Cheap Thrills');
+    expect(details.a?.gameFolderPath).toBe('Songs/superstep/Cheap Thrills');
     expect(details.a?.bpmText).toBe('90 BPM');
     expect(describeShift(-0.18)).toBe('Moved the steps 0.18 s earlier to fit your copy.');
     expect(describeShift(0.001)).toContain('nothing to move');
@@ -47,12 +47,12 @@ describe('activity and layout views', () => {
   it('writes activity lines newest first, with the problem for a failed song', () => {
     const entries = buildActivityEntries({
       events: [
-        { librarySongId: 'a', kind: 'added', at: '2026-10-24T10:00:00Z', folderPath: ['dancedance.studio', 'Cheap Thrills'] },
-        { librarySongId: 'b', kind: 'failed', at: '2026-10-24T10:05:00Z', folderPath: ['dancedance.studio', 'Big Buck Bunny'], failure: 'disk-full', message: 'Your disk is full.' },
+        { librarySongId: 'a', kind: 'added', at: '2026-10-24T10:00:00Z', folderPath: ['superstep', 'Cheap Thrills'] },
+        { librarySongId: 'b', kind: 'failed', at: '2026-10-24T10:05:00Z', folderPath: ['superstep', 'Big Buck Bunny'], failure: 'disk-full', message: 'Your disk is full.' },
       ],
       librarySongs: [CHEAP_THRILLS, BUNNY],
     });
-    expect(entries.map((entry) => `${entry.textBefore}${entry.highlightedText}${entry.textAfter}`)).toEqual(['Couldn’t save Big Buck Bunny', 'Added Cheap Thrills to dancedance.studio']);
+    expect(entries.map((entry) => `${entry.textBefore}${entry.highlightedText}${entry.textAfter}`)).toEqual(['Couldn’t save Big Buck Bunny', 'Added Cheap Thrills to superstep']);
     expect(entries[0]?.kind).toBe('write-failed');
     expect(entries[0]?.summaryText).toBe('Your disk is full.');
   });
@@ -60,9 +60,9 @@ describe('activity and layout views', () => {
   it('counts the songs each layout would move, with "song" for one', () => {
     const views = buildLayoutViews({ librarySongs: [CHEAP_THRILLS], record: RECORD, playerGroupNames: ['Pop'] });
     expect(views.movingSongCountsByLayout).toEqual({ 'one-group': 0, 'by-genre': 1, 'by-artist': 1, 'my-groups': 1 });
-    expect(views.previewsByLayout['by-genre'].groups[0]).toMatchObject({ groupName: 'dancedance.studio - Pop' });
+    expect(views.previewsByLayout['by-genre'].groups[0]).toMatchObject({ groupName: 'superstep - Pop' });
     expect(views.previewsByLayout['by-genre'].groups[0]?.tagText).toBeUndefined();
-    expect(views.previewsByLayout['one-group'].groups[0]).toMatchObject({ groupName: 'dancedance.studio', tagText: '1 song' });
+    expect(views.previewsByLayout['one-group'].groups[0]).toMatchObject({ groupName: 'superstep', tagText: '1 song' });
   });
 
   it('previews My groups: the biggest groups with their counts, then Ungrouped', () => {

@@ -86,7 +86,7 @@ describe('runSync', () => {
     const outcome = await runSync({ ports: buildPorts({ songsFolder, library: new FakeLibrary([CHEAP_THRILLS, WATCH_ME, NO_FINGERPRINT]), recordStore, checkedFingerprints }), settings: await buildSettings(), onPhase: (phase) => phases.push(phase.kind) });
 
     expect(outcome.finalPlan.songPlans.map((songPlan) => [songPlan.librarySongId, songPlan.status])).toEqual([['a', 'synced'], ['b', 'needs-audio'], ['c', 'needs-audio']]);
-    expect(await songsFolder.readText(['dancedance.studio', 'Cheap Thrills', 'Cheap Thrills.ssc'])).toContain('#OFFSET:-0.300000;');
+    expect(await songsFolder.readText(['superstep', 'Cheap Thrills', 'Cheap Thrills.ssc'])).toContain('#OFFSET:-0.300000;');
     expect(outcome.events.map((event) => [event.librarySongId, event.kind])).toEqual([['a', 'added']]);
     expect(outcome.audioResultsBySongId.get('c')?.addonMessages[0]).toContain('no sound fingerprint');
     expect(checkedFingerprints).toEqual(['sia-cheap-thrills:97']);
@@ -107,7 +107,7 @@ describe('runSync', () => {
     const outcome = await runSync({ ports, settings });
     expect(checkedFingerprints).toHaveLength(1);
     expect(outcome.events.map((event) => event.kind)).toEqual(['updated']);
-    expect(await songsFolder.readText(['dancedance.studio', 'Cheap Thrills', 'Cheap Thrills.ssc'])).toContain('#VERSIONTAG:v2;');
+    expect(await songsFolder.readText(['superstep', 'Cheap Thrills', 'Cheap Thrills.ssc'])).toContain('#VERSIONTAG:v2;');
     expect(outcome.finalPlan.songPlans.map((songPlan) => songPlan.status)).toEqual(['synced']);
   });
 
@@ -115,11 +115,11 @@ describe('runSync', () => {
     const songsFolder = new MemorySongsFolder();
     songsFolder.addMusicSource({ sourceId: 'sia-cheap-thrills', bytes: new Uint8Array([79, 103, 103, 83]) });
     const recordStore = new MemoryRecordStore();
-    recordStore.record = { ...recordStore.record, ownedGroupNames: ['dancedance.studio'] };
-    await songsFolder.writeText({ path: ['dancedance.studio', 'Cheap Thrills', 'theirs.ssc'], text: 'the player own song' });
+    recordStore.record = { ...recordStore.record, ownedGroupNames: ['superstep'] };
+    await songsFolder.writeText({ path: ['superstep', 'Cheap Thrills', 'theirs.ssc'], text: 'the player own song' });
     const outcome = await runSync({ ports: buildPorts({ songsFolder, library: new FakeLibrary([CHEAP_THRILLS]), recordStore, checkedFingerprints: [] }), settings: await buildSettings() });
-    expect(outcome.events[0]?.folderPath).toEqual(['dancedance.studio', 'Cheap Thrills (Sia)']);
-    expect(await songsFolder.readText(['dancedance.studio', 'Cheap Thrills', 'theirs.ssc'])).toBe('the player own song');
+    expect(outcome.events[0]?.folderPath).toEqual(['superstep', 'Cheap Thrills (Sia)']);
+    expect(await songsFolder.readText(['superstep', 'Cheap Thrills', 'theirs.ssc'])).toBe('the player own song');
   });
 
   it('asks the addons for a song made from a website link with its video id, and puts its video in the game as a file', async () => {
@@ -146,6 +146,6 @@ describe('runSync', () => {
     expect(addonRequests.map((request) => request.url)).toEqual(['http://127.0.0.1:7802/audio-links']);
     expect(addonRequests[0]?.jsonBody).toMatchObject({ song: { title: 'Night Drive', artist: 'Lumen Park', lengthSeconds: 221, videoId: 'Vid3o1d-x_Z' } });
     expect(outcome.finalPlan.songPlans.map((songPlan) => songPlan.status)).toEqual(['synced']);
-    expect((await songsFolder.listEntries(['dancedance.studio', 'Night Drive'])).map((entry) => entry.name)).toContain('video.mp4');
+    expect((await songsFolder.listEntries(['superstep', 'Night Drive'])).map((entry) => entry.name)).toContain('video.mp4');
   });
 });

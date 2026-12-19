@@ -21,11 +21,11 @@ describe('getGroupName', () => {
   });
 
   it('adds the prefix when the player already has that folder, even in other letter case', () => {
-    expect(getGroupName({ baseName: 'Pop', playerGroupNames: ['pop'] })).toBe('dancedance.studio - Pop');
+    expect(getGroupName({ baseName: 'Pop', playerGroupNames: ['pop'] })).toBe('superstep - Pop');
   });
 
   it('numbers the prefixed name if the player has that one too', () => {
-    expect(getGroupName({ baseName: 'Pop', playerGroupNames: ['Pop', 'dancedance.studio - Pop'] })).toBe('dancedance.studio - Pop 2');
+    expect(getGroupName({ baseName: 'Pop', playerGroupNames: ['Pop', 'superstep - Pop'] })).toBe('superstep - Pop 2');
   });
 });
 
@@ -39,7 +39,7 @@ describe('getSafeFolderName', () => {
     ['???', 'Untitled'],
     ['Beyoncé', 'Beyonce'],
     ['הזוג הזה', 'הזוג הזה'],
-    ['dancedance.studio · Pop', 'dancedance.studio Pop'],
+    ['superstep · Pop', 'superstep Pop'],
   ])('%j becomes %j', (name, expected) => {
     expect(getSafeFolderName({ name, fallback: 'Untitled' })).toBe(expected);
   });
@@ -53,15 +53,15 @@ describe('getSafeFolderName', () => {
 describe('getTargetFolderPaths', () => {
   it('groups by genre and prefixes only the genre the player already uses', () => {
     const targets = getTargetFolderPaths({ songs: [CHEAP_THRILLS, BEYONCE_SORRY], layout: 'by-genre', playerGroupNames: ['POP'], record: buildEmptyInstalledSongsRecord() });
-    expect(targets.get('a')).toEqual(['dancedance.studio - Pop', 'Cheap Thrills']);
+    expect(targets.get('a')).toEqual(['superstep - Pop', 'Cheap Thrills']);
     expect(targets.get('c')).toEqual(['R&B', 'Sorry']);
   });
 
   it('gives a second song with the same title its artist, and never renames the installed one', () => {
-    const record = recordWithInstalled({ librarySongId: 'c', folderPath: buildSongsPath('dancedance.studio', 'Sorry') });
+    const record = recordWithInstalled({ librarySongId: 'c', folderPath: buildSongsPath('superstep', 'Sorry') });
     const targets = getTargetFolderPaths({ songs: [BIEBER_SORRY, BEYONCE_SORRY], layout: 'one-group', playerGroupNames: [], record });
-    expect(targets.get('c')).toEqual(['dancedance.studio', 'Sorry']);
-    expect(targets.get('b')).toEqual(['dancedance.studio', 'Sorry (Justin Bieber)']);
+    expect(targets.get('c')).toEqual(['superstep', 'Sorry']);
+    expect(targets.get('b')).toEqual(['superstep', 'Sorry (Justin Bieber)']);
   });
 
   it('never picks a folder name the player already put inside our group', () => {
@@ -70,9 +70,9 @@ describe('getTargetFolderPaths', () => {
       layout: 'one-group',
       playerGroupNames: [],
       record: buildEmptyInstalledSongsRecord(),
-      foreignFolderNamesByGroupKey: new Map([['dancedance.studio', ['cheap thrills']]]),
+      foreignFolderNamesByGroupKey: new Map([['superstep', ['cheap thrills']]]),
     });
-    expect(targets.get('a')).toEqual(['dancedance.studio', 'Cheap Thrills (Sia)']);
+    expect(targets.get('a')).toEqual(['superstep', 'Cheap Thrills (Sia)']);
   });
 });
 
@@ -81,19 +81,19 @@ describe('songs written in another script', () => {
 
   it('are named by their English-letter spelling', () => {
     const record = buildEmptyInstalledSongsRecord();
-    expect(getTargetFolderPaths({ songs: [MERGUI], layout: 'one-group', playerGroupNames: [], record }).get('d')).toEqual(['dancedance.studio', 'HaZug HaZe']);
+    expect(getTargetFolderPaths({ songs: [MERGUI], layout: 'one-group', playerGroupNames: [], record }).get('d')).toEqual(['superstep', 'HaZug HaZe']);
     expect(getTargetFolderPaths({ songs: [MERGUI], layout: 'by-artist', playerGroupNames: [], record }).get('d')).toEqual(['Mergui', 'HaZug HaZe']);
   });
 });
 
 describe('a layout change', () => {
   it('moves only installed songs whose group changes', () => {
-    let record = recordWithInstalled({ librarySongId: 'a', folderPath: buildSongsPath('dancedance.studio', 'Cheap Thrills') });
-    record = recordWithInstalled({ librarySongId: 'c', folderPath: buildSongsPath('dancedance.studio', 'Sorry') }, record);
+    let record = recordWithInstalled({ librarySongId: 'a', folderPath: buildSongsPath('superstep', 'Cheap Thrills') });
+    record = recordWithInstalled({ librarySongId: 'c', folderPath: buildSongsPath('superstep', 'Sorry') }, record);
     const targets = getTargetFolderPaths({ songs: [CHEAP_THRILLS, BEYONCE_SORRY], layout: 'by-artist', playerGroupNames: ['Sia'], record });
     expect(getSongFolderMoves({ record, targetPathsBySongId: targets })).toEqual([
-      { librarySongId: 'a', from: ['dancedance.studio', 'Cheap Thrills'], to: ['dancedance.studio - Sia', 'Cheap Thrills'] },
-      { librarySongId: 'c', from: ['dancedance.studio', 'Sorry'], to: ['Beyonce', 'Sorry'] },
+      { librarySongId: 'a', from: ['superstep', 'Cheap Thrills'], to: ['superstep - Sia', 'Cheap Thrills'] },
+      { librarySongId: 'c', from: ['superstep', 'Sorry'], to: ['Beyonce', 'Sorry'] },
     ]);
   });
 });
@@ -104,38 +104,38 @@ describe('the My groups layout', () => {
 
   it('puts each song in its group’s folder, and songs in no group in Ungrouped', () => {
     const targets = getTargetFolderPaths({ songs: [WARM_UP_THRILLS, UNGROUPED_SORRY, BIEBER_SORRY], layout: 'my-groups', playerGroupNames: [], record: buildEmptyInstalledSongsRecord() });
-    expect(targets.get('a')).toEqual(['dancedance.studio - Warm-up', 'Cheap Thrills']);
-    expect(targets.get('b')).toEqual(['dancedance.studio - Ungrouped', 'Sorry']);
-    expect(targets.get('c')).toEqual(['dancedance.studio - Ungrouped', 'Sorry (Beyonce)']);
+    expect(targets.get('a')).toEqual(['superstep - Warm-up', 'Cheap Thrills']);
+    expect(targets.get('b')).toEqual(['superstep - Ungrouped', 'Sorry']);
+    expect(targets.get('c')).toEqual(['superstep - Ungrouped', 'Sorry (Beyonce)']);
   });
 
   it('keeps folder names plain English letters and safe on Windows', () => {
     const song: SongFolderFacts = { ...CHEAP_THRILLS, groupFolderName: 'Café: "Night"' };
-    expect(getTargetFolderPaths({ songs: [song], layout: 'my-groups', playerGroupNames: [], record: buildEmptyInstalledSongsRecord() }).get('a')).toEqual(['dancedance.studio - Cafe Night', 'Cheap Thrills']);
+    expect(getTargetFolderPaths({ songs: [song], layout: 'my-groups', playerGroupNames: [], record: buildEmptyInstalledSongsRecord() }).get('a')).toEqual(['superstep - Cafe Night', 'Cheap Thrills']);
   });
 
   it('numbers a group the player already has a folder for', () => {
-    const targets = getTargetFolderPaths({ songs: [WARM_UP_THRILLS], layout: 'my-groups', playerGroupNames: ['DANCEDANCE.STUDIO - warm-up'], record: buildEmptyInstalledSongsRecord() });
-    expect(targets.get('a')).toEqual(['dancedance.studio - Warm-up 2', 'Cheap Thrills']);
+    const targets = getTargetFolderPaths({ songs: [WARM_UP_THRILLS], layout: 'my-groups', playerGroupNames: ['SUPERSTEP - warm-up'], record: buildEmptyInstalledSongsRecord() });
+    expect(targets.get('a')).toEqual(['superstep - Warm-up 2', 'Cheap Thrills']);
   });
 
   it('moves the installed songs when switching to it', () => {
     const record = recordWithInstalled({ librarySongId: 'a', folderPath: buildSongsPath('Pop', 'Cheap Thrills') });
     const targets = getTargetFolderPaths({ songs: [WARM_UP_THRILLS], layout: 'my-groups', playerGroupNames: [], record });
-    expect(getSongFolderMoves({ record, targetPathsBySongId: targets })).toEqual([{ librarySongId: 'a', from: ['Pop', 'Cheap Thrills'], to: ['dancedance.studio - Warm-up', 'Cheap Thrills'] }]);
+    expect(getSongFolderMoves({ record, targetPathsBySongId: targets })).toEqual([{ librarySongId: 'a', from: ['Pop', 'Cheap Thrills'], to: ['superstep - Warm-up', 'Cheap Thrills'] }]);
   });
 
   it('moves a song whose group changed on the site, keeping its folder name', () => {
-    const record = recordWithInstalled({ librarySongId: 'a', folderPath: buildSongsPath('dancedance.studio - Warm-up', 'Cheap Thrills') });
+    const record = recordWithInstalled({ librarySongId: 'a', folderPath: buildSongsPath('superstep - Warm-up', 'Cheap Thrills') });
     const regrouped: SongFolderFacts = { ...WARM_UP_THRILLS, groupFolderName: 'Marathon night' };
     const unchanged = getTargetFolderPaths({ songs: [WARM_UP_THRILLS], layout: 'my-groups', playerGroupNames: [], record });
     expect(getSongFolderMoves({ record, targetPathsBySongId: unchanged })).toEqual([]);
     const moved = getTargetFolderPaths({ songs: [regrouped], layout: 'my-groups', playerGroupNames: [], record });
-    expect(moved.get('a')).toEqual(['dancedance.studio - Marathon night', 'Cheap Thrills']);
+    expect(moved.get('a')).toEqual(['superstep - Marathon night', 'Cheap Thrills']);
   });
 
   it('puts every song in Ungrouped when the site sends no groups', () => {
-    expect(getTargetFolderPaths({ songs: [CHEAP_THRILLS], layout: 'my-groups', playerGroupNames: [], record: buildEmptyInstalledSongsRecord() }).get('a')).toEqual(['dancedance.studio - Ungrouped', 'Cheap Thrills']);
+    expect(getTargetFolderPaths({ songs: [CHEAP_THRILLS], layout: 'my-groups', playerGroupNames: [], record: buildEmptyInstalledSongsRecord() }).get('a')).toEqual(['superstep - Ungrouped', 'Cheap Thrills']);
   });
 });
 
@@ -143,9 +143,9 @@ describe('getPlayerGroupNames', () => {
   it('lists the top-level folders Sync did not create', async () => {
     const songsFolder = new MemorySongsFolder();
     songsFolder.addFolder(['DDR A20']);
-    songsFolder.addFolder(['dancedance.studio']);
+    songsFolder.addFolder(['superstep']);
     await songsFolder.writeText({ path: ['readme.txt'], text: 'not a group' });
-    const record = withOwnedGroup({ record: buildEmptyInstalledSongsRecord(), groupName: 'dancedance.studio' });
+    const record = withOwnedGroup({ record: buildEmptyInstalledSongsRecord(), groupName: 'superstep' });
     expect(await getPlayerGroupNames({ songsFolder, record })).toEqual(['DDR A20']);
   });
 });

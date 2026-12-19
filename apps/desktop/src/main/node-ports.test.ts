@@ -38,12 +38,12 @@ async function expectFailure(promise: Promise<unknown>, failure: SongsFolderErro
 
 describe('NodeSongsFolder', () => {
   it('writes, lists, reads, renames and removes inside the Songs folder', async () => {
-    await songsFolder.writeText({ path: ['dancedance.studio', 'Sorry', 'Sorry.ssc'], text: '#TITLE:Sorry;' });
-    expect(await songsFolder.listEntries(['dancedance.studio'])).toEqual([{ name: 'Sorry', isFolder: true }]);
-    expect(await songsFolder.readText(['dancedance.studio', 'Sorry', 'Sorry.ssc'])).toBe('#TITLE:Sorry;');
-    expect(await songsFolder.readText(['dancedance.studio', 'Nope.ssc'])).toBeNull();
+    await songsFolder.writeText({ path: ['superstep', 'Sorry', 'Sorry.ssc'], text: '#TITLE:Sorry;' });
+    expect(await songsFolder.listEntries(['superstep'])).toEqual([{ name: 'Sorry', isFolder: true }]);
+    expect(await songsFolder.readText(['superstep', 'Sorry', 'Sorry.ssc'])).toBe('#TITLE:Sorry;');
+    expect(await songsFolder.readText(['superstep', 'Nope.ssc'])).toBeNull();
     expect(await songsFolder.listEntries(['Missing'])).toEqual([]);
-    await songsFolder.rename({ from: ['dancedance.studio', 'Sorry'], to: ['Pop', 'Sorry'] });
+    await songsFolder.rename({ from: ['superstep', 'Sorry'], to: ['Pop', 'Sorry'] });
     expect(await readFile(path.join(songsFolderPath, 'Pop', 'Sorry', 'Sorry.ssc'), 'utf8')).toBe('#TITLE:Sorry;');
     await songsFolder.removeFolder(['Pop', 'Sorry']);
     expect(await songsFolder.listEntries(['Pop'])).toEqual([]);
@@ -62,9 +62,9 @@ describe('NodeSongsFolder', () => {
   });
 
   it('never renames onto something that exists, and never removes the whole Songs folder', async () => {
-    await songsFolder.writeText({ path: ['dancedance.studio', 'Sorry', 'a.ssc'], text: 'ours' });
+    await songsFolder.writeText({ path: ['superstep', 'Sorry', 'a.ssc'], text: 'ours' });
     await songsFolder.writeText({ path: ['Pop', 'Sorry', 'b.ssc'], text: 'theirs' });
-    await expectFailure(songsFolder.rename({ from: ['dancedance.studio', 'Sorry'], to: ['Pop', 'Sorry'] }), 'already-exists');
+    await expectFailure(songsFolder.rename({ from: ['superstep', 'Sorry'], to: ['Pop', 'Sorry'] }), 'already-exists');
     expect(await songsFolder.readText(['Pop', 'Sorry', 'b.ssc'])).toBe('theirs');
     await expectFailure(songsFolder.removeFolder([]), 'no-permission');
   });
@@ -74,10 +74,10 @@ describe('NodeSongsFolder', () => {
     const m4aPath = path.join(workFolder, 'Cheap Thrills.m4a');
     await writeFile(oggPath, 'OggS');
     await writeFile(m4aPath, 'ftypM4A');
-    expect(await songsFolder.copyMusic({ sourceId: musicSources.register(oggPath), folder: ['dancedance.studio', 'Cheap Thrills'], baseName: 'music' })).toBe('music.ogg');
-    expect(await songsFolder.copyMusic({ sourceId: musicSources.register(m4aPath), folder: ['dancedance.studio', 'Other'], baseName: 'music' })).toBe('music.wav');
-    expect(new Uint8Array(await readFile(path.join(songsFolderPath, 'dancedance.studio', 'Other', 'music.wav')))).toEqual(convertedWav);
-    await expectFailure(songsFolder.copyMusic({ sourceId: 'file:unknown', folder: ['dancedance.studio', 'X'], baseName: 'music' }), 'not-found');
+    expect(await songsFolder.copyMusic({ sourceId: musicSources.register(oggPath), folder: ['superstep', 'Cheap Thrills'], baseName: 'music' })).toBe('music.ogg');
+    expect(await songsFolder.copyMusic({ sourceId: musicSources.register(m4aPath), folder: ['superstep', 'Other'], baseName: 'music' })).toBe('music.wav');
+    expect(new Uint8Array(await readFile(path.join(songsFolderPath, 'superstep', 'Other', 'music.wav')))).toEqual(convertedWav);
+    await expectFailure(songsFolder.copyMusic({ sourceId: 'file:unknown', folder: ['superstep', 'X'], baseName: 'music' }), 'not-found');
   });
 });
 
