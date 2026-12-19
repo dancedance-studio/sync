@@ -45,7 +45,7 @@ A copy run from source never checks: its updates come from git.
 
 ## On your computer
 
-Your settings, sign-in and history stay in `%APPDATA%\dancedance.studio Sync`. The installer keeps your two answers
+Your settings, sign-in and history stay in `%APPDATA%\superstep Sync`. The installer keeps your two answers
 (check for new versions, start with Windows) in `installer-choices.json` in Sync's program folder; Sync copies them
 into its settings on its first start, and from then on Options decides. Uninstalling Sync (Windows Settings › Apps)
 removes the app and takes it off the programs Windows starts. To remove your settings too, delete that folder.

@@ -1,4 +1,4 @@
-import { writeSync } from 'node:fs';
+import { statSync, writeSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { app, BrowserWindow, clipboard, dialog, ipcMain, session, shell } from 'electron';
@@ -6,6 +6,7 @@ import { APP_DISPLAY_NAME } from '../shared/app-name';
 import { BRIDGE_CHANNEL_PREFIX, BRIDGE_METHOD_NAMES, STATE_CHANNEL, type DesktopSyncState } from '../shared/bridge-types';
 import { AudioBridge } from './audio-bridge';
 import { buildBridgeHandlers } from './bridge-handlers';
+import { getDataFolderOrNull } from './data-folder';
 import { DEFAULT_SITE_URL } from './desktop-settings';
 import { DeviceTokenStore } from './device-token-store';
 import { readInstallerChoicesOrNull } from './installer-choices';
@@ -22,6 +23,7 @@ import { createAudioWindow, createMainWindow } from './windows';
 const BACKGROUND_SYNC_MINUTES = 15;
 const AUDIO_FILE_EXTENSIONS = ['mp3', 'ogg', 'oga', 'opus', 'wav', 'flac', 'm4a', 'aac', 'webm'];
 const PRINT_VERSION_ARGUMENT = '--print-version';
+const PRINT_DATA_FOLDER_ARGUMENT = '--print-data-folder';
 
 let mainWindow: BrowserWindow | null = null;
 let audioWindow: BrowserWindow | null = null;
@@ -213,23 +215,31 @@ async function start(): Promise<void> {
 }
 
 /**
- * `--print-version` writes the version and quits, before the single-instance lock and without a window: the release
- * check runs it on the installed app to see that it starts.
+ * `--print-version` and `--print-data-folder` write one line and quit, before the single-instance lock and without a
+ * window: the release check runs them on the installed app to see that it starts and which data folder it uses.
  */
-function printVersionAndQuit(): void {
+function printLineAndQuit(line: string): void {
   try {
-    writeSync(1, `${app.getVersion()}\n`);
+    writeSync(1, `${line}\n`);
   } catch {
     // Started with no console or pipe to write to; the exit code still says the app started.
   }
   app.exit(0);
 }
 
-// DANCEDANCE_USER_DATA_DIR keeps a test run's settings, record and token apart from the player's own.
-if (process.env.DANCEDANCE_USER_DATA_DIR) app.setPath('userData', process.env.DANCEDANCE_USER_DATA_DIR);
+function isExistingFolder(folder: string): boolean {
+  return statSync(folder, { throwIfNoEntry: false })?.isDirectory() === true;
+}
+
+// Chosen before anything reads it: Chromium keys the single-instance lock by this folder. DANCEDANCE_USER_DATA_DIR
+// keeps a test run's settings, record and token apart from the player's own.
+const chosenDataFolder = getDataFolderOrNull({ appDataFolder: app.getPath('appData'), testDataFolder: process.env.DANCEDANCE_USER_DATA_DIR, isFolder: isExistingFolder });
+if (chosenDataFolder !== null) app.setPath('userData', chosenDataFolder);
 
 if (process.argv.includes(PRINT_VERSION_ARGUMENT)) {
-  printVersionAndQuit();
+  printLineAndQuit(app.getVersion());
+} else if (process.argv.includes(PRINT_DATA_FOLDER_ARGUMENT)) {
+  printLineAndQuit(app.getPath('userData'));
 } else if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {

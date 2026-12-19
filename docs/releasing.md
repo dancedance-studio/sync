@@ -20,9 +20,9 @@ the owner runs **Ship it** (`.github/workflows/ship-it.yml`). The app updates it
 
    The tag must match the version (`v` + the version), and it must have a message, or the workflow stops at once.
 2. **Wait for the test version.** The workflow checks, tests and packages the app, builds the installer, makes sure
-   nothing in it is signed, and publishes the installer, `latest.yml`, the blockmap and `SHA256SUMS.txt` as a
-   pre-release, about 5 minutes after the push. #admins gets "Sync 0.2.0 test version is out (unsigned)". Copies with
-   "Get test versions first" in Options get it from now on.
+   nothing in it is signed, and publishes the installer (`superstep-Sync-Setup-<version>.exe`), `latest.yml`, the
+   blockmap and `SHA256SUMS.txt` as a pre-release, about 5 minutes after the push. #admins gets "Sync 0.2.0 test
+   version is out (unsigned)". Copies with "Get test versions first" in Options get it from now on.
 3. **Wait for "checked ✓".** A fresh Windows machine downloads the test version and checks it (below). A few minutes
    later #admins gets "Sync 0.2.0 checked ✓ · ready to ship".
 4. **Run Ship it.** In GitHub: Actions › ship-it › Run workflow, version `0.2.0`. It makes the pre-release the latest
@@ -93,10 +93,18 @@ On a fresh `windows-latest` machine, from the published pre-release:
 - a silent per-user install (`/S`) works, with both "What Sync sends" answers on
 - the installed app's `resources\app-update.yml` (its update settings) is there and points at this repo's GitHub
   releases; for an unsigned release, it also names no `publisherName` (see "Updates without a signature")
-- the installer and the app say "dancedance.studio Sync" and the version in their file details (the program's inner
-  name; the shortcut and the Apps list say "superstep Sync")
+- the installer and the app say "superstep Sync" and the version in their file details, and the program file is
+  `superstep Sync.exe`
 - the installed app starts and reports its version (`--print-version`, which opens no window)
+- the app's data folder is `%APPDATA%\superstep Sync` (`--print-data-folder`, which opens no window either)
 - a silent uninstall removes the app, its entry in Apps and the `dancedance-sync` link scheme
+
+Then the same machine checks an update from the newest full release, the way installed copies get it. It installs
+that release, puts a marker file into the data folder it uses, and runs the test version's installer as the app's
+updater does (`/S --updated`). The check passes when the new program is in the same install folder and starts, the
+old program file is gone, Apps lists "superstep Sync" with the new version, the app still uses the older version's data
+folder with the marker in it, and a silent uninstall removes the app. When the repo has no full release yet, this part
+is skipped with a notice.
 
 Before anything is published, the build job already makes sure that nothing in an unsigned build is signed (with
 SignPath, that the signed installer's publisher is right). The install part is
@@ -187,7 +195,8 @@ With SignPath, step 2 of "Make a release" is:
 - **With SignPath, the uninstaller is still not signed.** NSIS makes it while building the installer, so it can't go
   through SignPath before the installer is assembled. Windows may warn when the app is uninstalled.
 - **The installer is about 130 MB**, mostly the Chromium runtime that Electron ships.
-- **The installer and parts of Windows still say "dancedance.studio Sync".** The installer's own window and its
-  standard pages, the program's file details and the Startup apps entry show the product name. The product name also
-  names the install folder, the program file and the data folder, so it stays until there is a plan for installed
-  copies.
+- **An updated copy keeps its earlier folders.** A copy installed before the name superstep keeps its install folder
+  `%LOCALAPPDATA%\Programs\dancedance.studio Sync` and its data folder `%APPDATA%\dancedance.studio Sync` after an
+  update, so it keeps its settings, sign-in and record of installed songs. A new install gets `superstep Sync` for
+  both. The value under Windows' Run key keeps its name "dancedance.studio Sync" (and "dancedance.studio Sync (from
+  source)" for a copy run from source): Sync and the uninstaller find it by that name.

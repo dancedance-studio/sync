@@ -16,8 +16,8 @@
 !include LogicLib.nsh
 
 !define PRIVACY_PAGE_URL "https://github.com/dancedance-studio/sync/blob/main/docs/privacy.md"
-; The value Sync writes under the per-user Run key: the product name, not the shown name. Keep it in step with
-; INSTALLED_LOGIN_ITEM_NAME in src/main/start-with-windows.ts (APP_PRODUCT_NAME in src/shared/app-name.ts).
+; The value Sync writes under the per-user Run key: a stored name, not the app's name, so it never changes. Keep it in
+; step with INSTALLED_LOGIN_ITEM_NAME in src/main/start-with-windows.ts.
 !define START_WITH_WINDOWS_VALUE_NAME "dancedance.studio Sync"
 
 ; Skips electron-builder's "Anyone who uses this computer / Only for me" page: always only for this user.

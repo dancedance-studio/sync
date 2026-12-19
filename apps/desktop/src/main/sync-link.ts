@@ -1,8 +1,9 @@
 import type { SiteSongRequest } from '@dancedance/sync-core';
 
 /**
- * The app's own link scheme, for the website's "Open in Sync app". It names the app (its product name, dancedance.studio Sync),
- * so no other program is likely to want it, and it is lower case because Windows and macOS compare schemes that way.
+ * The app's own link scheme, for the website's "Open in Sync app". It is a stored name (the installer and the site's
+ * links use it) that no other program is likely to want, and it is lower case because Windows and macOS compare
+ * schemes that way.
  */
 export const SYNC_LINK_SCHEME = 'dancedance-sync';
 

@@ -1,9 +1,9 @@
 # Windows installer for superstep Sync. Everything the app runs is already bundled into dist/ (esbuild and Vite);
 # only electron-updater ships as a dependency.
 appId: studio.dancedance.sync
-# Not the shown name: productName names the install folder, the program file and the data folder with the player's
-# settings and sign-in (src/shared/app-name.ts), so it must not change without a plan for installed copies.
-productName: dancedance.studio Sync
+# productName names a new install's folder, the program file and the data folder (package.json's productName, which
+# must match). An update keeps its earlier install folder, and src/main/data-folder.ts keeps its earlier data folder.
+productName: superstep Sync
 copyright: Copyright © superstep contributors. Apache-2.0.
 directories:
   output: release
@@ -22,7 +22,7 @@ win:
   target:
     - target: nsis
       arch: [x64]
-  artifactName: dancedance-studio-Sync-Setup-${version}.${ext}
+  artifactName: superstep-Sync-Setup-${version}.${ext}
 nsis:
   # Installs for the current user only: no admin rights, no UAC prompt (build/installer.nsh skips the "for all users"
   # choice). Before installing, build/installer.nsh shows "What Sync sends" with its two choices.
