@@ -799,7 +799,7 @@ export class SyncController implements Omit<DesktopSyncBridge, 'onState'> {
       if (poll.status === 'waiting') continue;
       if (poll.status === 'expired') {
         this.signIn = { kind: 'signed-out' };
-        this.problem = 'The code expired. Choose "Get a new code" and type it on dancedance.studio/link.';
+        this.problem = 'The code expired. Choose "Get a new code" and type it on superstep.gg/link.';
       } else {
         this.deviceToken = poll.deviceToken;
         await this.options.tokenStore.save(poll.deviceToken);

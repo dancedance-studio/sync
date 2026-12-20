@@ -4,7 +4,7 @@ import { InvalidServiceAddressError } from '../network/service-address';
 import { buildInstalledGenerator, fetchGeneratorManifest, getMusicUploadWarningOrNull, isGeneratorOnThisComputer, loadSavedGenerator, withMusicUploadConsent, type InstalledGenerator } from './generator-client';
 import { GeneratorError } from './generator-error';
 import { collectGeneratorFiles, type DownloadGeneratorFile } from './generator-files';
-import { cancelGeneratorJob, startGeneratorJob, waitForGeneratorJob, type GeneratorUploadFile, type StartGeneratorJobOptions } from './generator-jobs';
+import { cancelGeneratorJob, fetchGeneratorJobStatus, startGeneratorJob, waitForGeneratorJob, type GeneratorUploadFile, type StartGeneratorJobOptions } from './generator-jobs';
 import type { GeneratorManifest, GeneratorSongFacts } from './generator-protocol';
 
 const LOCAL_ADDRESS = 'http://127.0.0.1:47900';
@@ -451,5 +451,49 @@ describe('signing in to superstep’s own generator', () => {
     const error = await getRejection(collectGeneratorFiles({ httpClient, generator: buildGenerator({ baseUrl: DANCEDANCE_ADDRESS }), signIn: SIGN_IN, files, downloadGeneratorFile: buildDownloadRecorder().downloadGeneratorFile }));
     expect(error.reason).toBe('invalid-answer');
     expect(httpClient.requests).toEqual([]);
+  });
+});
+
+describe('signing in to superstep’s own generator at either of the site’s addresses', () => {
+  const NEW_SITE_SIGN_IN = { siteUrl: 'https://superstep.gg', deviceToken: 'device-token-1' };
+  const EARLIER_ADDRESS = 'https://dancedance.studio/api/generator';
+  const NEW_ADDRESS = 'https://superstep.gg/api/generator';
+
+  it('finishes a job started at the earlier address: the token goes with status and cancel, and the library song is read', async () => {
+    const jobUrl = `${EARLIER_ADDRESS}/jobs/a1b2c3`;
+    const httpClient = new RecordedGenerator({
+      [`GET ${jobUrl}`]: [{ status: 200, body: { state: 'done', librarySongId: 'song_42' } }],
+      [`DELETE ${jobUrl}`]: [{ status: 200, body: { cancelled: true } }],
+    });
+    const generator = buildGenerator({ baseUrl: EARLIER_ADDRESS });
+    const outcome = await waitForGeneratorJob({ httpClient, generator, signIn: NEW_SITE_SIGN_IN, job: { jobId: 'a1b2c3', retryAfterSeconds: 5 }, waitSeconds: buildWaitRecorder().waitSeconds });
+    await cancelGeneratorJob({ httpClient, generator, signIn: NEW_SITE_SIGN_IN, jobId: 'a1b2c3' });
+    expect(outcome).toEqual({ kind: 'done', files: [], librarySongId: 'song_42' });
+    expect(httpClient.requests.map((request) => request.headers)).toEqual([{ Authorization: 'Bearer device-token-1' }, { Authorization: 'Bearer device-token-1' }]);
+  });
+
+  it('takes a file link on the site’s other address, with the token', async () => {
+    const chartUrl = `${EARLIER_ADDRESS}/files/a1b2c3/song.ssc`;
+    const files = [
+      { kind: 'chart' as const, url: chartUrl, bytes: 100 },
+      { kind: 'banner' as const, url: `${EARLIER_ADDRESS}/files/a1b2c3/banner.png`, bytes: 100 },
+    ];
+    const httpClient = new RecordedGenerator({ [`GET ${chartUrl}`]: [{ status: 200, body: CHART_TEXT }] });
+    const { downloads, downloadGeneratorFile } = buildDownloadRecorder();
+    const collected = await collectGeneratorFiles({ httpClient, generator: buildGenerator({ baseUrl: NEW_ADDRESS }), signIn: NEW_SITE_SIGN_IN, files, downloadGeneratorFile });
+    expect(collected.chartText).toBe(CHART_TEXT);
+    expect(httpClient.requests[0]?.headers).toEqual({ Authorization: 'Bearer device-token-1' });
+    expect(downloads[0]?.headers).toEqual({ Authorization: 'Bearer device-token-1' });
+  });
+
+  it('never sends the token to either real address when the app is set to a development site', async () => {
+    const httpClient = new RecordedGenerator({
+      [`GET ${NEW_ADDRESS}/jobs/a1b2c3`]: [{ status: 200, body: { state: 'working', retryAfterSeconds: 10 } }],
+      [`DELETE ${EARLIER_ADDRESS}/jobs/a1b2c3`]: [{ status: 200, body: { cancelled: true } }],
+    });
+    await fetchGeneratorJobStatus({ httpClient, generator: buildGenerator({ baseUrl: NEW_ADDRESS }), signIn: SIGN_IN, jobId: 'a1b2c3' });
+    await cancelGeneratorJob({ httpClient, generator: buildGenerator({ baseUrl: EARLIER_ADDRESS }), signIn: SIGN_IN, jobId: 'a1b2c3' });
+    expect(httpClient.getRoutesAsked()).toEqual([`GET ${NEW_ADDRESS}/jobs/a1b2c3`, `DELETE ${EARLIER_ADDRESS}/jobs/a1b2c3`]);
+    expect(httpClient.requests.map((request) => request.headers)).toEqual([{}, {}]);
   });
 });

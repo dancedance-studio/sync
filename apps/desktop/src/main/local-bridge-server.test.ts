@@ -172,11 +172,11 @@ describe('the local bridge server', () => {
 });
 
 describe('which website origins the bridge answers', () => {
-  it('answers only https://dancedance.studio in an installed copy, whatever the environment says', () => {
-    expect(getLocalBridgeOrigins({ isPackaged: true, siteUrl: 'http://localhost:5173', developmentOriginsText: 'http://localhost:9999' })).toEqual(['https://dancedance.studio']);
+  it('answers only the site’s two addresses in an installed copy, whatever the environment says', () => {
+    expect(getLocalBridgeOrigins({ isPackaged: true, siteUrl: 'http://localhost:5173', developmentOriginsText: 'http://localhost:9999' })).toEqual(['https://superstep.gg', 'https://dancedance.studio']);
   });
 
   it('adds the test site and listed origins in a development run, as exact origins only', () => {
-    expect(getLocalBridgeOrigins({ isPackaged: false, siteUrl: 'http://localhost:5173/', developmentOriginsText: 'https://localhost:6100/path, file:///x, not a url' })).toEqual(['https://dancedance.studio', 'http://localhost:5173', 'https://localhost:6100']);
+    expect(getLocalBridgeOrigins({ isPackaged: false, siteUrl: 'http://localhost:5173/', developmentOriginsText: 'https://localhost:6100/path, file:///x, not a url' })).toEqual(['https://superstep.gg', 'https://dancedance.studio', 'http://localhost:5173', 'https://localhost:6100']);
   });
 });

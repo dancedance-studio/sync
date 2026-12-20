@@ -1,6 +1,6 @@
 import { FOLDER_LAYOUTS, isOnThisComputer, loadSavedAddon, loadSavedGenerator, type ActivityLogEvent, type FolderLayout, type InstalledAddon, type InstalledGenerator } from '@dancedance/sync-core';
 
-export const DEFAULT_SITE_URL = 'https://dancedance.studio';
+export const DEFAULT_SITE_URL = 'https://superstep.gg';
 const MAX_ACTIVITY_EVENTS = 300;
 
 /** Everything the app remembers between runs, except the device token (kept encrypted on its own). */

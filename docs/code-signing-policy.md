@@ -8,10 +8,10 @@ changes. Until then, you can check a download yourself (below).
 
 - **"Windows protected your PC".** Windows usually stops the installer and shows its publisher as **Unknown
   publisher**. Choose **More info**, then **Run anyway**. Do this only for an installer you got from
-  [dancedance.studio/sync/about](https://dancedance.studio/sync/about) or this repo's
+  [superstep.gg/sync/about](https://superstep.gg/sync/about) or this repo's
   [releases](https://github.com/dancedance-studio/sync/releases), best after checking it.
 - **Smart App Control.** A PC with Smart App Control on blocks programs that aren't signed, with no **Run anyway**.
-  On such a PC, use Sync in the browser on [superstep](https://dancedance.studio) instead (Chrome or Edge).
+  On such a PC, use Sync in the browser on [superstep](https://superstep.gg) instead (Chrome or Edge).
 - **Updates.** The installed app updates itself only from this repo's GitHub releases, and checks each download
   against the SHA-512 in that release's `latest.yml`. It checks no signature, because there is none yet.
 
@@ -62,4 +62,4 @@ the one GitHub's machine built from that commit. GitHub keeps the log for 90 day
 [What Sync sends, and where](privacy.md). Sync sends nothing to anyone until you choose to: link it to your
 superstep account, add an addon or a generator, or leave its automatic update check on.
 
-The website's own privacy policy: [dancedance.studio/help#privacy](https://dancedance.studio/help#privacy).
+The website's own privacy policy: [superstep.gg/help#privacy](https://superstep.gg/help#privacy).

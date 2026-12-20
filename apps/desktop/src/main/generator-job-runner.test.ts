@@ -19,7 +19,10 @@ import {
   type SavedGeneratorJob,
   type LibrarySongIdentity,
 } from '@dancedance/sync-core';
+import { buildDefaultSettings } from './desktop-settings';
 import { GeneratorJobRunner, type GeneratorJobStart, type JobGenerator } from './generator-job-runner';
+import { GeneratorSettings } from './generator-settings';
+import { LocalProgramStarter } from './local-program-starter';
 
 const COMMUNITY_ADDRESS = 'http://127.0.0.1:7700';
 const DANCEDANCE_ADDRESS = 'https://superstep.example.com/api/generator';
@@ -81,6 +84,7 @@ class FakeApp {
     [COMMUNITY_ADDRESS, { generator: buildInstalledGenerator({ baseUrl: COMMUNITY_ADDRESS, manifest: MANIFEST }), signIn: null, isDancedance: false }],
     [DANCEDANCE_ADDRESS, { generator: withMusicUploadConsent({ generator: buildInstalledGenerator({ baseUrl: DANCEDANCE_ADDRESS, manifest: DANCEDANCE_MANIFEST }), consentedAt: '2026-10-25T09:00:00.000Z' }), signIn: SIGN_IN, isDancedance: true }],
   ]);
+  findJobGenerator: (baseUrl: string) => JobGenerator | null = (baseUrl) => this.generatorsByAddress.get(baseUrl) ?? null;
   private changeCount = 0;
 
   constructor() {
@@ -98,7 +102,7 @@ class FakeApp {
         loadCollectedFiles: (location) => Promise.resolve(this.collectedFilesByLocation.get(location) ?? { chartText: '', reportText: null, sourceIdByKind: {} }),
         removeJobFiles: (jobKey) => { this.removedJobKeys.push(jobKey); return Promise.resolve(); },
       },
-      findGenerator: (baseUrl) => this.generatorsByAddress.get(baseUrl) ?? null,
+      findGenerator: (baseUrl) => this.findJobGenerator(baseUrl),
       registerPlayerFile: (location) => `file:${location}`,
       writeSong: async ({ request, librarySongChoice }) => {
         const result = await writeGeneratedSong({ dependencies: { songsFolder: this.songsFolder, readDownloadedPicture: () => Promise.resolve(new Uint8Array()), pictureMaker: null, createId: () => `install-${String(this.changeCount)}`, getNow: () => '2026-10-25T10:00:00.000Z' }, record: this.record, request, librarySongs: this.librarySongs, librarySongChoice });
@@ -336,6 +340,25 @@ describe('GeneratorJobRunner', () => {
     expect(app.activity.map((event) => event.step)).toEqual(['resumed', 'written']);
   });
 
+  it('finishes a superstep song started at the site’s earlier address after the app moves to the new one', async () => {
+    const app = new FakeApp();
+    const earlierAddress = 'https://dancedance.studio/api/generator';
+    const newAddress = 'https://superstep.gg/api/generator';
+    app.findJobGenerator = (baseUrl) => buildSettingsOfNewSite().findJobGenerator(baseUrl);
+    app.generators.route({ method: 'GET', url: `${newAddress}/jobs/job-a1`, answer: { status: 200, body: { state: 'done', librarySongId: 'song_9' } } });
+    app.savedJobs = [{
+      jobKey: 'job-1', generatorBaseUrl: earlierAddress, generatorId: 'dancedance.generator', generatorName: 'superstep generator', generatorVersion: '', isDancedance: true, jobId: 'job-a1', song: NIGHT_DRIVE, difficulties: ['Easy'],
+      state: 'waiting', progress: 0.5, stage: 'Placing the steps', retryAfterSeconds: 1, message: null, libraryChoice: null, result: null, playerMusicLocation: buildStart().playerMusicLocation, playerVideoLocation: null, collectedFilesLocation: null, siteRequest: null, source: null,
+      startedAt: '2026-10-25T09:00:00.000Z', updatedAt: '2026-10-25T09:00:00.000Z',
+    }];
+    const runner = app.buildRunner();
+    await runner.initialize();
+    await waitUntil(() => runner.jobs[0]?.state === 'done');
+    expect(runner.jobs[0]).toMatchObject({ result: 'added-to-library' });
+    expect(app.songsAddedToLibrary).toEqual(['song_9']);
+    expect(app.generators.requests).toEqual([{ method: 'GET', url: `${newAddress}/jobs/job-a1`, headers: { Authorization: 'Bearer device-token-1' } }]);
+  });
+
   it('can’t finish a job whose generator the player removed', async () => {
     const app = new FakeApp();
     app.routeFinishedJob({ address: COMMUNITY_ADDRESS });
@@ -344,3 +367,13 @@ describe('GeneratorJobRunner', () => {
     await expect(runner.startJob(buildStart())).rejects.toThrow('That generator isn’t set up any more. Add it again under Generators.');
   });
 });
+
+/** The generators of an updated copy of Sync that calls the site at its new address. */
+function buildSettingsOfNewSite(): GeneratorSettings {
+  const settings = buildDefaultSettings();
+  const starter = new LocalProgramStarter({ ports: { startProgram: () => ({ stop: () => Promise.resolve(), hasExited: () => false }), isAnswering: () => Promise.resolve(true), getNowMilliseconds: () => 0, waitMilliseconds: () => Promise.resolve() } });
+  return new GeneratorSettings({
+    httpClient: new RecordedGenerators(), starter, siteUrl: 'https://superstep.gg', getDeviceToken: () => 'device-token-1', getTokenBalance: () => 37, getSettings: () => settings,
+    saveSettings: () => Promise.resolve(), confirmStartCommand: () => Promise.resolve(false), getNow: () => '2026-10-25T10:00:00.000Z',
+  });
+}

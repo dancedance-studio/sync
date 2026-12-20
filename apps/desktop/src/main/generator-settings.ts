@@ -4,6 +4,7 @@ import {
   getAddonOptionValues,
   getMusicUploadWarningOrNull,
   getServiceBaseUrl,
+  getSiteOrigins,
   GENERATOR_DIFFICULTIES,
   isGeneratorOnThisComputer,
   isOnThisComputer,
@@ -51,12 +52,15 @@ export interface GeneratorSettingsOptions {
 export class GeneratorSettings {
   private readonly options: GeneratorSettingsOptions;
   private readonly dancedanceBaseUrl: string;
+  /** superstep's generator at every address of the site, so a job started at the other address is still its own. */
+  private readonly dancedanceBaseUrls: ReadonlySet<string>;
   private dancedanceManifest: GeneratorManifest | null = null;
   private readonly lookedUpGeneratorsByAddress = new Map<string, { baseUrl: string; manifest: GeneratorManifest; startCommand: string | null }>();
 
   constructor(options: GeneratorSettingsOptions) {
     this.options = options;
-    this.dancedanceBaseUrl = getServiceBaseUrl({ address: `${options.siteUrl.replace(/\/+$/, '')}${DANCEDANCE_GENERATOR_PATH}`, serviceName: 'generator' });
+    this.dancedanceBaseUrl = buildDancedanceGeneratorBaseUrl(options.siteUrl);
+    this.dancedanceBaseUrls = new Set([this.dancedanceBaseUrl, ...getSiteOrigins(options.siteUrl).map(buildDancedanceGeneratorBaseUrl)]);
   }
 
   /** Reads what superstep's generator makes; while it can't be reached, the screens say so. */
@@ -72,9 +76,12 @@ export class GeneratorSettings {
     return { tokenCount: this.options.getTokenBalance(), tokensHref: `${this.options.siteUrl}/tokens`, difficulties: this.dancedanceManifest?.difficulties ?? null, musicUploadWarning: hasConsent ? null : `Your music file will be sent to superstep (${this.dancedanceBaseUrl}).` };
   }
 
-  /** The generator a job was started with. The sign-in goes to superstep's own generator only. */
+  /**
+   * The generator a job was started with. The sign-in goes to superstep's own generator only. A job started at the
+   * site's other address is asked about at the current one: both reach the same jobs.
+   */
   findJobGenerator(baseUrl: string): JobGenerator | null {
-    if (baseUrl === this.dancedanceBaseUrl) return { generator: this.buildDancedanceGenerator(this.dancedanceManifest ?? buildDancedanceFallbackManifest()), signIn: this.getDancedanceSignIn(), isDancedance: true };
+    if (this.dancedanceBaseUrls.has(baseUrl)) return { generator: this.buildDancedanceGenerator(this.dancedanceManifest ?? buildDancedanceFallbackManifest()), signIn: this.getDancedanceSignIn(), isDancedance: true };
     const generator = this.options.getSettings().generators.find((candidate) => candidate.baseUrl === baseUrl);
     return generator ? { generator, signIn: null, isDancedance: false } : null;
   }
@@ -96,7 +103,7 @@ export class GeneratorSettings {
     try {
       const confirmedCommand = startCommand === null ? null : await this.confirmStartCommand({ baseUrl: getServiceBaseUrl({ address, serviceName: 'generator' }), command: startCommand });
       const { baseUrl, manifest } = await fetchGeneratorManifest({ httpClient: this.options.httpClient, address });
-      if (baseUrl === this.dancedanceBaseUrl) throw new Error('This is superstep’s own generator. It is always there, at the top of Generators.');
+      if (this.dancedanceBaseUrls.has(baseUrl)) throw new Error('This is superstep’s own generator. It is always there, at the top of Generators.');
       this.lookedUpGeneratorsByAddress.set(address, { baseUrl, manifest, startCommand: confirmedCommand });
       return { kind: 'found', generator: buildGeneratorInstallPreview({ address, baseUrl, manifest, startCommand: confirmedCommand }) };
     } catch (error) {
@@ -194,6 +201,10 @@ export class GeneratorSettings {
     await this.options.saveSettings({ ...settings, startCommandsByBaseUrl });
     this.applyStartCommands();
   }
+}
+
+function buildDancedanceGeneratorBaseUrl(siteUrl: string): string {
+  return getServiceBaseUrl({ address: `${siteUrl.replace(/\/+$/, '')}${DANCEDANCE_GENERATOR_PATH}`, serviceName: 'generator' });
 }
 
 /** Enough to go on asking about a superstep job after a restart, before superstep's manifest is read again. */

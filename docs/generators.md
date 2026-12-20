@@ -44,9 +44,10 @@ A generator on the player's computer can be started by Sync itself: see "A progr
 ## Signing in
 
 Community generators get no sign-in: Sync never sends them the player's superstep account or token. Only
-superstep's own generator, at the dancedance.studio address, gets the player's Sync device token
-(`Authorization: Bearer …`) on every call, file downloads included, because it spends the player's token and keeps
-their jobs apart. A generator that needs its own accounts must handle them on its side, outside this protocol.
+superstep's own generator, at the superstep site's address (superstep.gg, and the old dancedance.studio), gets the
+player's Sync device token (`Authorization: Bearer …`) on every call, file downloads included, because it spends the
+player's token and keeps their jobs apart. A generator that needs its own accounts must handle them on its side,
+outside this protocol.
 
 ## `GET <address>/manifest.json`
 
@@ -201,10 +202,10 @@ The local bridge (protocol 1):
   - `GET /v1/songs/<songKey, URI-encoded>/<kind>`, where kind is `chart`, `music`, `video`, `banner`, `background` or
     `jacket`: that file of the song. A request never names a file: Sync takes the folder from its record and the file
     from its own names, and refuses links or anything else outside the Songs folder.
-- Sync answers only requests whose `Origin` is exactly `https://dancedance.studio` (a development build also answers
-  the test site it syncs with) and whose `Host` is its own loopback address. Every other request, and one without
-  `Origin`, is refused without CORS headers. On a preflight that asks `Access-Control-Request-Private-Network: true`,
-  Sync answers `Access-Control-Allow-Private-Network: true`.
+- Sync answers only requests whose `Origin` is exactly `https://superstep.gg` or `https://dancedance.studio` (a
+  development build also answers the test site it syncs with) and whose `Host` is its own loopback address. Every
+  other request, and one without `Origin`, is refused without CORS headers. On a preflight that asks
+  `Access-Control-Request-Private-Network: true`, Sync answers `Access-Control-Allow-Private-Network: true`.
 - Errors are `{ "protocol": 1, "reason", "error" }`, `error` being one sentence for the player.
 
 ## Rules for generator makers

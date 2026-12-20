@@ -22,7 +22,7 @@ sends:
   asks you first, or from a song link you paste or a song you pick on the website
 
 The website's privacy policy covers what superstep does with it:
-[dancedance.studio/help#privacy](https://dancedance.studio/help#privacy).
+[superstep.gg/help#privacy](https://superstep.gg/help#privacy).
 
 ## Addons and generators you add
 

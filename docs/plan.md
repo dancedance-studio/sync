@@ -9,12 +9,12 @@ The written spec lives with the website and is summarised here.
 
 ## Two ways to run it, one core
 
-| | Website (dancedance.studio/sync) | Desktop app (this repo, open source) |
+| | Website (superstep.gg/sync) | Desktop app (this repo, open source) |
 |---|---|---|
 | Runs in | Chrome or Edge on a computer | Windows first (Electron), later macOS and Linux |
 | Songs folder | File System Access API; the browser asks for permission once per visit | Node `fs` |
 | Music decoding | Chromium's own decoder (`decodeAudioData`) | the same, in a hidden app window (both are Chromium, so both hear a file the same way) |
-| Signs in | the website's own session | "sign in by code" on dancedance.studio/link |
+| Signs in | the website's own session | "sign in by code" on superstep.gg/link |
 | Background sync | no (the tab must stay open) | yes, from the tray |
 
 Both use the same packages from this repo:

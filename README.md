@@ -1,6 +1,6 @@
 # superstep Sync
 
-superstep Sync puts the songs from your [superstep](https://dancedance.studio) library into your own StepMania game,
+superstep Sync puts the songs from your [superstep](https://superstep.gg) library into your own StepMania game,
 lined up with **your own copy of the music**. superstep makes dance steps; it never sends anyone music.
 
 - It only adds, updates, moves or removes the songs it added itself. Your own song folders are never touched.
@@ -12,12 +12,12 @@ packages in this repo. How it works and what is planned: [docs/plan.md](docs/pla
 
 ## Download
 
-Get the Windows installer from [dancedance.studio/sync/about](https://dancedance.studio/sync/about) or this repo's
+Get the Windows installer from [superstep.gg/sync/about](https://superstep.gg/sync/about) or this repo's
 [releases](https://github.com/dancedance-studio/sync/releases).
 
 - **Sync isn't code signed yet.** Windows says the installer comes from an unknown publisher: choose **More info**,
   then **Run anyway**. On a PC with Smart App Control on, Windows blocks it with no **Run anyway**; there, use Sync in
-  the browser on [superstep](https://dancedance.studio) (Chrome or Edge). We plan to apply for code signing
+  the browser on [superstep](https://superstep.gg) (Chrome or Edge). We plan to apply for code signing
   again. More in the [code signing policy](docs/code-signing-policy.md).
 - **Check your download:** every release is built in public GitHub Actions from a tagged commit of this repo, and from
   0.1.0 on each release lists the SHA-256 of its files in `SHA256SUMS.txt`.
