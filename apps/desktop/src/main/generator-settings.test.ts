@@ -25,12 +25,12 @@ function buildManifestClient(manifestsByBaseUrl: Record<string, unknown>): { htt
   return { httpClient, requests };
 }
 
-function buildGeneratorSettings({ manifestsByBaseUrl = {}, isCommandAllowed = true, deviceToken = 'device-token-1', tokenBalance = 37 }: { manifestsByBaseUrl?: Record<string, unknown>; isCommandAllowed?: boolean; deviceToken?: string | null; tokenBalance?: number | null } = {}) {
+function buildGeneratorSettings({ manifestsByBaseUrl = {}, isCommandAllowed = true, deviceToken = 'device-token-1', tokenBalance = 37, siteUrl = SITE_URL }: { manifestsByBaseUrl?: Record<string, unknown>; isCommandAllowed?: boolean; deviceToken?: string | null; tokenBalance?: number | null; siteUrl?: string } = {}) {
   const state: { settings: DesktopSettings; confirmations: StartCommandConfirmation[] } = { settings: buildDefaultSettings(), confirmations: [] };
   const { httpClient, requests } = buildManifestClient(manifestsByBaseUrl);
   const starter = new LocalProgramStarter({ ports: { startProgram: () => ({ stop: () => Promise.resolve(), hasExited: () => false }), isAnswering: () => Promise.resolve(true), getNowMilliseconds: () => 0, waitMilliseconds: () => Promise.resolve() } });
   const generatorSettings = new GeneratorSettings({
-    httpClient, starter, siteUrl: SITE_URL, getDeviceToken: () => deviceToken, getTokenBalance: () => tokenBalance, getSettings: () => state.settings, saveSettings: (settings) => { state.settings = settings; return Promise.resolve(); },
+    httpClient, starter, siteUrl, getDeviceToken: () => deviceToken, getTokenBalance: () => tokenBalance, getSettings: () => state.settings, saveSettings: (settings) => { state.settings = settings; return Promise.resolve(); },
     confirmStartCommand: (confirmation) => { state.confirmations.push(confirmation); return Promise.resolve(isCommandAllowed); }, getNow: () => '2026-10-25T10:00:00.000Z',
   });
   return { state, requests, generatorSettings };
@@ -52,6 +52,19 @@ describe('GeneratorSettings', () => {
     expect(generatorSettings.findJobGenerator(DANCEDANCE_ADDRESS)).toMatchObject({ isDancedance: true, signIn: { siteUrl: SITE_URL, deviceToken: 'device-token-1' }, generator: { manifest: { name: 'superstep generator' } } });
     expect(generatorSettings.findJobGenerator('https://gen.example.org')).toMatchObject({ isDancedance: false, signIn: null });
     expect(generatorSettings.buildDancedanceGeneratorView()).toMatchObject({ tokenCount: 37, difficulties: ['Easy', 'Medium'], musicUploadWarning: `Your music file will be sent to superstep (${DANCEDANCE_ADDRESS}).` });
+  });
+
+  it('still counts a job started at the site’s earlier address as superstep’s own, and asks about it at the current one', () => {
+    const { generatorSettings } = buildGeneratorSettings({ siteUrl: 'https://superstep.gg' });
+    expect(generatorSettings.findJobGenerator('https://dancedance.studio/api/generator')).toMatchObject({ isDancedance: true, signIn: { siteUrl: 'https://superstep.gg', deviceToken: 'device-token-1' }, generator: { baseUrl: 'https://superstep.gg/api/generator', manifest: { name: 'superstep generator' } } });
+    expect(generatorSettings.findJobGenerator('https://superstep.gg/api/generator')).toMatchObject({ isDancedance: true });
+  });
+
+  it('refuses either of the site’s addresses as a community generator', async () => {
+    const earlierAddress = 'https://dancedance.studio/api/generator';
+    const { generatorSettings, state } = buildGeneratorSettings({ siteUrl: 'https://superstep.gg', manifestsByBaseUrl: { [earlierAddress]: MANIFEST_ANSWER } });
+    expect(await generatorSettings.lookUpGenerator({ address: earlierAddress, startCommand: null })).toEqual({ kind: 'failed', message: 'This is superstep’s own generator. It is always there, at the top of Generators.' });
+    expect(state.settings.generators).toEqual([]);
   });
 
   it('asks before the first superstep song and keeps the player’s agreement', async () => {

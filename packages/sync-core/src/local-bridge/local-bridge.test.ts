@@ -4,7 +4,7 @@ import type { GeneratedSong } from '../ownership/generated-songs';
 import { buildEmptyInstalledSongsRecord, type InstalledSongsRecord } from '../ownership/installed-songs';
 import { MemorySongsFolder } from '../songs-folder/memory-songs-folder';
 import { encodeBase64Url, isSameSecret, LocalBridgePairing, MAX_PAIRING_TRIES_PER_MINUTE, MAX_WRONG_CODES_PER_PAIRING, PAIRING_CODE_LIFETIME_MILLISECONDS, type PairedBrowser } from './local-bridge-pairing';
-import { DANCEDANCE_SITE_ORIGIN } from './local-bridge-protocol';
+import { DANCEDANCE_SITE_ORIGIN, DANCEDANCE_SITE_ORIGINS } from './local-bridge-protocol';
 import { handleLocalBridgeRequest, type LocalBridgeRequest, type LocalBridgeResponse } from './local-bridge-requests';
 
 const PORT = 47821;
@@ -55,7 +55,7 @@ async function buildBridge({ record, songsFolder = new MemorySongsFolder() }: { 
     getNowMilliseconds: () => clock.nowMilliseconds,
   });
   await pairing.initialize();
-  const dependencies = { pairing, getRecord: () => bridgeRecord, getSongsFolder: () => songsFolder, allowedOrigins: [DANCEDANCE_SITE_ORIGIN], port: PORT };
+  const dependencies = { pairing, getRecord: () => bridgeRecord, getSongsFolder: () => songsFolder, allowedOrigins: DANCEDANCE_SITE_ORIGINS, port: PORT };
   const send = (request: Partial<LocalBridgeRequest>): Promise<LocalBridgeResponse> =>
     handleLocalBridgeRequest({ request: { method: 'GET', target: '/v1/songs', origin: DANCEDANCE_SITE_ORIGIN, host: HOST, authorization: null, isPrivateNetworkPreflight: false, bodyText: null, ...request }, dependencies });
   const pairBrowser = async (): Promise<string> => {
@@ -82,6 +82,20 @@ describe('the local bridge refuses everyone but the paired superstep site', () =
     const preflight = await send({ method: 'OPTIONS', origin: 'https://dancedance.studio.evil.example', isPrivateNetworkPreflight: true });
     expect(preflight.status).toBe(403);
     expect(preflight.headers['Access-Control-Allow-Private-Network']).toBeUndefined();
+  });
+
+  it('refuses addresses that only look like the site’s: a longer host, plain http or a "www."', async () => {
+    const { send, pairBrowser } = await buildBridge();
+    const token = await pairBrowser();
+    for (const origin of ['https://superstep.gg.evil.example', 'http://superstep.gg', 'https://www.superstep.gg']) {
+      const preflight = await send({ method: 'OPTIONS', origin, isPrivateNetworkPreflight: true });
+      expect(preflight.status).toBe(403);
+      expect(preflight.headers['Access-Control-Allow-Origin']).toBeUndefined();
+      expect(preflight.headers['Access-Control-Allow-Private-Network']).toBeUndefined();
+      const songs = await send({ origin, authorization: `Bearer ${token}` });
+      expect(getJson(songs).reason).toBe('origin-refused');
+      expect(songs.headers['Access-Control-Allow-Origin']).toBeUndefined();
+    }
   });
 
   it('refuses a request without an Origin, as curl or another program sends', async () => {
@@ -116,6 +130,19 @@ describe('the local bridge refuses everyone but the paired superstep site', () =
     const preflight = await send({ method: 'OPTIONS', isPrivateNetworkPreflight: true });
     expect(preflight.status).toBe(204);
     expect(preflight.headers).toMatchObject({ 'Access-Control-Allow-Origin': DANCEDANCE_SITE_ORIGIN, 'Access-Control-Allow-Private-Network': 'true', 'Access-Control-Allow-Headers': 'Authorization, Content-Type' });
+  });
+
+  it('answers the site at both of its addresses, each with its own origin in the CORS headers', async () => {
+    const { send, pairBrowser } = await buildBridge();
+    const token = await pairBrowser();
+    for (const origin of ['https://superstep.gg', 'https://dancedance.studio']) {
+      const preflight = await send({ method: 'OPTIONS', origin, isPrivateNetworkPreflight: true });
+      expect(preflight.status).toBe(204);
+      expect(preflight.headers).toMatchObject({ 'Access-Control-Allow-Origin': origin, 'Access-Control-Allow-Private-Network': 'true' });
+      const songs = await send({ origin, authorization: `Bearer ${token}` });
+      expect(songs.status).toBe(200);
+      expect(songs.headers['Access-Control-Allow-Origin']).toBe(origin);
+    }
   });
 
   it('is read only: anything but GET is refused once paired', async () => {

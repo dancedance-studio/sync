@@ -284,7 +284,7 @@ jobs:
           UNSIGNED_NOTE: >-
             **This version isn't code signed yet.** Windows says it comes from an unknown publisher: choose **More
             info**, then **Run anyway**. PCs with Smart App Control block it; there, use Sync in the browser on
-            [superstep](https://dancedance.studio). How to check your download:
+            [superstep](https://superstep.gg). How to check your download:
             [code signing policy](${{ github.server_url }}/${{ github.repository }}/blob/main/docs/code-signing-policy.md).
         run: |
           bash apps/desktop/scripts/get-whats-new.sh "$GITHUB_REF_NAME" whats-new.md

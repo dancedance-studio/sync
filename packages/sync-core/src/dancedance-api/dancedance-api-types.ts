@@ -57,7 +57,7 @@ export interface DeviceDescription {
 
 export class SignedOutError extends Error {
   constructor() {
-    super('This computer is signed out of superstep. Choose "Sign in" and type the new code on dancedance.studio/link.');
+    super('This computer is signed out of superstep. Choose "Sign in" and type the new code on superstep.gg/link.');
     this.name = 'SignedOutError';
   }
 }

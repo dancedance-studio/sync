@@ -54,7 +54,7 @@ export async function collectGeneratorFiles(options: CollectGeneratorFilesOption
   return { chartText, reportText, sourceIdByKind: await downloadLargeFiles(options) };
 }
 
-/** superstep's generator serves its files on its own address, behind the same sign-in; anywhere else is refused. */
+/** superstep's generator serves its files on superstep's own addresses, behind the same sign-in; anywhere else is refused. */
 function checkSignedInFilesStayOnGenerator({ generator, signIn, files }: CollectGeneratorFilesOptions): void {
   if (!isOnSignInSite({ signIn, url: generator.baseUrl })) return;
   if (files.every((file) => isOnSignInSite({ signIn, url: file.url }))) return;

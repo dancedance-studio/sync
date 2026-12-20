@@ -20,8 +20,11 @@ export const LOCAL_BRIDGE_PORTS = [47821, 47822, 47823] as const;
 export const LOCAL_BRIDGE_HOST = '127.0.0.1';
 export const LOCAL_BRIDGE_PAIRING_PATH = '/v1/pairing';
 export const LOCAL_BRIDGE_SONGS_PATH = '/v1/songs';
-/** The site's address; a development build of Sync may add the address of a site running on this computer. */
-export const DANCEDANCE_SITE_ORIGIN = 'https://dancedance.studio';
+/**
+ * The bridge answers the site at DANCEDANCE_SITE_ORIGINS (both of its addresses); a development build of Sync may add
+ * the address of a site running on this computer.
+ */
+export { DANCEDANCE_SITE_ORIGIN, DANCEDANCE_SITE_ORIGINS } from '../dancedance-api/site-origins';
 
 /** The only files the bridge serves. A request names one of these, never a file or a path. */
 export const LOCAL_BRIDGE_FILE_KINDS = ['chart', 'music', 'video', 'banner', 'background', 'jacket'] as const;
