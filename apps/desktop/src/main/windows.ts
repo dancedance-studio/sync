@@ -4,6 +4,8 @@ import { APP_DISPLAY_NAME } from '../shared/app-name';
 
 const RENDERER_FOLDER = path.join(__dirname, '..', 'renderer');
 const PRELOAD_FOLDER = path.join(__dirname, '..', 'preload');
+/** Copied into dist/ by scripts/build.mjs, so it is in the same place from source and inside the packed app. */
+const WINDOW_ICON_PATH = path.join(__dirname, '..', 'icon.png');
 
 /** Every window: no Node, an isolated preload, Chromium's sandbox, and nothing loaded from the network. */
 function getLockedDownPreferences(preloadFileName: string): WebPreferences {
@@ -37,6 +39,7 @@ export function createMainWindow(): BrowserWindow {
     minWidth: 960,
     minHeight: 640,
     title: APP_DISPLAY_NAME,
+    icon: WINDOW_ICON_PATH,
     backgroundColor: '#0b0b12',
     show: false,
     webPreferences: getLockedDownPreferences('app-preload.cjs'),

@@ -19,6 +19,8 @@ protocols:
   - name: superstep Sync link
     schemes: [dancedance-sync]
 win:
+  # The program file, the installer, the uninstaller and the shortcuts all use it (made by scripts/make-icons.mjs).
+  icon: build/icon.ico
   target:
     - target: nsis
       arch: [x64]
