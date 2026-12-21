@@ -156,6 +156,11 @@ A copy run from source (for example the owner's game PC) gets its updates from g
 starts" works there too: Windows starts the Electron program with the app folder, listed as "dancedance.studio Sync
 (from source)" in Task Manager › Startup apps. The app folder is the one that last ran with the switch on.
 
+## The icon
+
+`apps/desktop/build/icon.svg` is the source. After a change to it, run `node scripts/make-icons.mjs` in `apps/desktop`
+and commit the new `icon.ico` (installer, program file, shortcuts, window) and `icon.png` (window outside Windows).
+
 ## Set up (once)
 
 ### Discord

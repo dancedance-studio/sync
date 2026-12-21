@@ -20,7 +20,7 @@ const TOOLTIPS_BY_STATUS: Readonly<Record<TrayStatus, string>> = {
   paused: `${APP_DISPLAY_NAME} · paused`,
 };
 
-/** A small, still up-arrow in the status colour, drawn in code so the app ships no icon files that could go missing. */
+/** A small, still up-arrow in the status colour, drawn in code so no status needs an icon file of its own. */
 function buildArrowIcon(status: TrayStatus): NativeImage {
   const [red, green, blue] = COLORS_BY_STATUS[status];
   const pixels = Buffer.alloc(ICON_SIZE * ICON_SIZE * 4);

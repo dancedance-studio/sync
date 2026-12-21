@@ -4,6 +4,8 @@ import { APP_DISPLAY_NAME } from '../shared/app-name';
 
 const RENDERER_FOLDER = path.join(__dirname, '..', 'renderer');
 const PRELOAD_FOLDER = path.join(__dirname, '..', 'preload');
+/** Holds the icons scripts/build.mjs copies, in the same place from source and inside the packed app. */
+const DIST_FOLDER = path.join(__dirname, '..');
 
 /** Every window: no Node, an isolated preload, Chromium's sandbox, and nothing loaded from the network. */
 function getLockedDownPreferences(preloadFileName: string): WebPreferences {
@@ -30,6 +32,11 @@ function keepNavigationInside(window: BrowserWindow): void {
   });
 }
 
+/** Windows takes the small title bar and taskbar pictures from the .ico; other systems can't read that format. */
+export function getWindowIconPath(platform: NodeJS.Platform): string {
+  return path.join(DIST_FOLDER, platform === 'win32' ? 'icon.ico' : 'icon.png');
+}
+
 export function createMainWindow(): BrowserWindow {
   const window = new BrowserWindow({
     width: 1280,
@@ -37,6 +44,7 @@ export function createMainWindow(): BrowserWindow {
     minWidth: 960,
     minHeight: 640,
     title: APP_DISPLAY_NAME,
+    icon: getWindowIconPath(process.platform),
     backgroundColor: '#0b0b12',
     show: false,
     webPreferences: getLockedDownPreferences('app-preload.cjs'),
