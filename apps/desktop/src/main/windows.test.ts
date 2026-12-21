@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { createAudioWindow, createMainWindow } from './windows';
+import { createAudioWindow, createMainWindow, getWindowIconPath } from './windows';
 
 const { windowOptions } = vi.hoisted(() => ({ windowOptions: [] as { icon?: string; show?: boolean }[] }));
 
@@ -22,9 +22,15 @@ beforeEach(() => {
 });
 
 describe('the windows', () => {
-  it('the main window shows the app icon the build puts next to the main folder', () => {
+  it('the app icon is the .ico on Windows and the PNG elsewhere, next to the main folder', () => {
+    expect(getWindowIconPath('win32')).toBe(path.join(__dirname, '..', 'icon.ico'));
+    expect(getWindowIconPath('darwin')).toBe(path.join(__dirname, '..', 'icon.png'));
+    expect(getWindowIconPath('linux')).toBe(path.join(__dirname, '..', 'icon.png'));
+  });
+
+  it('the main window shows the app icon', () => {
     createMainWindow();
-    expect(windowOptions[0]?.icon).toBe(path.join(__dirname, '..', 'icon.png'));
+    expect(windowOptions[0]?.icon).toBe(getWindowIconPath(process.platform));
   });
 
   it('the audio window is never shown and has no icon', () => {

@@ -159,7 +159,7 @@ starts" works there too: Windows starts the Electron program with the app folder
 ## The icon
 
 `apps/desktop/build/icon.svg` is the source. After a change to it, run `node scripts/make-icons.mjs` in `apps/desktop`
-and commit the new `icon.ico` (installer, program file, shortcuts) and `icon.png` (window) next to it.
+and commit the new `icon.ico` (installer, program file, shortcuts, window) and `icon.png` (window outside Windows).
 
 ## Set up (once)
 

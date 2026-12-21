@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
-import { copyWindowIcon } from './copy-window-icon.mjs';
+import { copyWindowIcons } from './copy-window-icons.mjs';
 import { buildBitmapPicture, buildIcoFile, readIcoPictures } from './ico-file.mjs';
 
 const appFolder = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
@@ -33,16 +33,18 @@ describe('the app icon', () => {
     }
   });
 
-  it('shows the window the same picture as the biggest one in the .ico', async () => {
+  it('is the same picture in icon.png as the biggest one in the .ico', async () => {
     const pictures = readIcoPictures(await readFile(path.join(buildFolder, 'icon.ico')));
     expect((await readFile(path.join(buildFolder, 'icon.png'))).equals(pictures.at(-1).bytes)).toBe(true);
   });
 
-  it('goes into dist/, the only folder that is packed', async () => {
+  it('goes into dist/, the only folder that is packed, in both formats', async () => {
     temporaryFolder = await mkdtemp(path.join(os.tmpdir(), 'sync-icon-'));
     const distFolder = path.join(temporaryFolder, 'dist');
-    await copyWindowIcon({ appFolder, distFolder });
-    expect((await readFile(path.join(distFolder, 'icon.png'))).equals(await readFile(path.join(buildFolder, 'icon.png')))).toBe(true);
+    await copyWindowIcons({ appFolder, distFolder });
+    for (const fileName of ['icon.ico', 'icon.png']) {
+      expect((await readFile(path.join(distFolder, fileName))).equals(await readFile(path.join(buildFolder, fileName)))).toBe(true);
+    }
   });
 });
 

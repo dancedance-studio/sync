@@ -1,5 +1,5 @@
-// Makes build/icon.ico (the installer, the program file and the shortcuts) and build/icon.png (the window) from
-// build/icon.svg. Electron draws them, so no image package is needed.
+// Makes build/icon.ico (the installer, the program file, the shortcuts and the window on Windows) and build/icon.png
+// (the window on other systems) from build/icon.svg. Electron draws them, so no image package is needed.
 // Usage: node make-icons.mjs [Electron program]   (or set ELECTRON_PROGRAM; without either, this repo's own Electron)
 import { spawnSync } from 'node:child_process';
 import { Buffer } from 'node:buffer';
