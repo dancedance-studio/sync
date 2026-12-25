@@ -49,7 +49,7 @@ describe('what the record knows about a song', () => {
     expect(getVersionOf({ record: game.record, librarySongId: MIKA_SONG.librarySongId })?.ladderStatus).toBe('nominated');
   });
 
-  it('keeps the maker and the label of a version its maker took off, without the step', async () => {
+  it('keeps the maker and the label of a version the player took out of the library, without the step', async () => {
     const game = await startGameWithTwoVersions();
     game.library.songs = [OWN_SONG];
     await game.sync();

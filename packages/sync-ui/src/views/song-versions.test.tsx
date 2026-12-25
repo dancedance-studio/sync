@@ -82,15 +82,28 @@ describe('the rows of two versions of one song', () => {
   });
 });
 
-describe('the grey row of a version that was taken off', () => {
-  it('by its maker keeps the maker and the label, without the step', () => {
+describe('the row of a version its maker took off the site', () => {
+  it('stays a normal row for a player who has it, with the maker and the label and no step', () => {
+    const takenOffSong = buildVersion({ librarySongId: 'mika', makerName: '@mika_steps', label: 'calm', ladderStatus: null });
+    const input = buildInput({ librarySongs: [takenOffSong] });
+    const [row] = renderRows({ ...input, songPlans: input.songPlans.map((songPlan) => ({ ...songPlan, status: 'synced' })) });
+    expect(getLines(row)).toEqual(['Night Drive', 'Lumen Park·by @mika_steps', 'calm']);
+    expect(row?.querySelector('.sv-sync-song-step-tag')).toBeNull();
+    expect(row?.className).not.toContain('sv-sync-song-row--gone');
+    expect(row?.textContent).toContain('Synced');
+    expect(row?.textContent).not.toContain('Removed from library');
+  });
+});
+
+describe('the grey row of a version that left the library', () => {
+  it('because the player took it out keeps the maker and the label, without the step', () => {
     const rows = renderRows(buildInput({ librarySongs: [OWN], leftSongs: [MIKA] }));
     expect(rows.map(getLines)).toEqual([['Night Drive', 'Lumen Park·by superstep', undefined], ['Night Drive', 'Lumen Park·by @mika_steps', 'calm']]);
     expect(rows[1]?.className).toContain('sv-sync-song-row--gone');
     expect(rows[1]?.querySelector('.sv-sync-levels')?.textContent).toBe('136912');
   });
 
-  it('by the team says "by another player" and nothing else', () => {
+  it('because the team removed it says "by another player" and nothing else', () => {
     const rows = renderRows(buildInput({ librarySongs: [], leftSongs: [{ ...MIKA, playerVersion: WITHHELD_VERSION }] }));
     expect(rows.map(getLines)).toEqual([['Night Drive', 'Lumen Park·by another player', undefined]]);
   });
