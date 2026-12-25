@@ -7,12 +7,12 @@ import { getPlayerGroupNames } from '../layout/player-groups';
 import { checkInstalledSongs, type InstalledSongCheck } from '../ownership/installed-song-check';
 import type { InstalledSongsRecord } from '../ownership/installed-songs';
 import { checkPartyFolders, getOwnSongFolderKeys, type PartyFolderCheck } from '../ownership/party-folders';
-import type { HttpClient } from '../network/http-client';
+import { HttpRequestError, type HttpClient } from '../network/http-client';
 import type { AudioMatch, PlayerChoices, SyncPlan } from '../planner/sync-plan-types';
 import { buildSyncPlan } from '../planner/sync-planner';
 import type { SongsFolder } from '../songs-folder/songs-folder';
 import { buildSongsPath, getNameKey } from '../songs-folder/songs-path';
-import { SignedOutError, type SyncPartyList, type LibrarySongDetails } from '../dancedance-api/dancedance-api-types';
+import { DancedanceApiError, SignedOutError, type SyncPartyList, type LibrarySongDetails } from '../dancedance-api/dancedance-api-types';
 import { buildAddonSongFacts } from '../dancedance-api/dancedance-client';
 import type { LibraryFiles } from '../writing/song-writer';
 import { carryOutSyncPlan, type ActivityEvent, type SyncProgress } from '../writing/sync-executor';
@@ -132,7 +132,8 @@ async function findAudioForSongsThatNeedIt(options: { ports: SyncPorts; settings
 
 async function findAudioForLibrarySong({ ports, settings, song }: { ports: SyncPorts; settings: SyncSettings; song: LibrarySongDetails }): Promise<AudioSearchResult> {
   if (!song.hasFingerprint) return { match: { kind: 'not-found', isWaitingForAddon: false }, addonMessages: ['superstep has no sound fingerprint for this song yet, so its audio can’t be checked.'], pageLinks: [] };
-  const fingerprint = await ports.library.fetchFingerprint(song.librarySongId);
+  const fingerprint = await fetchFingerprintOrFailure({ library: ports.library, librarySongId: song.librarySongId });
+  if (fingerprint instanceof Error) return { match: { kind: 'not-found', isWaitingForAddon: false }, addonMessages: [fingerprint.message], pageLinks: [] };
   return findAudioForSong({
     song: { librarySongId: song.librarySongId, ...buildAddonSongFacts(song) },
     pickedSourceId: settings.pickedSourceIdsBySongId.get(song.librarySongId) ?? null,
@@ -142,6 +143,19 @@ async function findAudioForLibrarySong({ ports, settings, song }: { ports: SyncP
     checkAudioSource: ({ sourceId }) => ports.checkAudioSource({ sourceId, fingerprint }),
     downloadAddonFile: ports.downloadAddonFile,
   });
+}
+
+/**
+ * A song can leave superstep between the list and its files. An answer that is wrong for one song only leaves that song
+ * out until the next sync; without a network or signed out, every song would fail, so those still stop the sync.
+ */
+async function fetchFingerprintOrFailure({ library, librarySongId }: { library: SyncLibrary; librarySongId: string }): Promise<AudioFingerprint | Error> {
+  try {
+    return await library.fetchFingerprint(librarySongId);
+  } catch (error) {
+    if (error instanceof DancedanceApiError || (error instanceof HttpRequestError && error.failure === 'too-large')) return error;
+    throw error;
+  }
 }
 
 async function buildPlan(options: {
