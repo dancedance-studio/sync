@@ -4,7 +4,7 @@ import { DancedanceClient } from '../dancedance-api/dancedance-client';
 import type { HttpResponse } from '../network/http-client';
 import type { InstalledSongsRecord } from '../ownership/installed-songs';
 import { withRemovedVersionsForgotten } from '../song-versions/activity-song';
-import type { PlayerVersion } from '../song-versions/player-version';
+import { WITHHELD_VERSION, type PlayerVersion } from '../song-versions/player-version';
 import type { ActivityEvent } from '../writing/sync-executor';
 import { buildPartyList, NIGHT_DRIVE, PretendGame } from './testing/pretend-game';
 
@@ -115,6 +115,19 @@ describe('a version the team removed', () => {
     }
     game.library.fetchRemovedSongIds = () => Promise.reject(new SignedOutError());
     await expect(game.sync()).rejects.toBeInstanceOf(SignedOutError);
+  });
+
+  it('is forgotten in the record and in Activity when only a party list says that it is withheld', async () => {
+    const game = new PretendGame();
+    game.library.partyLists = [buildPartyList([MIKA_SONG])];
+    const { events } = await game.sync();
+    expect(describeEvents(events)).toEqual(['added | Night Drive | @mika_steps | calm']);
+    game.library.partyLists = [buildPartyList([{ ...MIKA_SONG, playerVersion: WITHHELD_VERSION }])];
+    game.library.fetchRemovedSongIds = () => Promise.resolve([]);
+    const outcome = await game.sync();
+    const activity = withRemovedVersionsForgotten({ events, removedSongIds: outcome.removedSongIds ?? new Set() });
+    expect(activity).toMatchObject([{ song: { title: 'Night Drive', makerName: 'another player', labelText: null } }]);
+    expect(JSON.stringify([game.record, activity])).not.toMatch(/mika_steps|calm/);
   });
 });
 

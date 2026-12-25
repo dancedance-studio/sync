@@ -33,6 +33,10 @@ const WITHHELD_KIND = 'withheld';
 /** superstep's own words for a version whose maker it doesn't give out. */
 export const WITHHELD_VERSION: PlayerVersion = { maker: { kind: WITHHELD_KIND, name: 'another player' }, label: null, numberOnPage: null, ladderStatus: null };
 
+export function isVersionWithheld({ playerVersion }: SongVersionFields): boolean {
+  return playerVersion?.maker.kind === WITHHELD_KIND;
+}
+
 /** Never throws: these fields only say whose steps they are, so a broken one must not stop a sync. */
 export function parseSongVersionFields(song: Readonly<Record<string, unknown>>): SongVersionFields {
   const songPageId = getTextOrNull(song.songPageId);

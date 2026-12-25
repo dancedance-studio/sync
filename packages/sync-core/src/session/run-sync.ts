@@ -11,6 +11,7 @@ import { HttpRequestError, type HttpClient } from '../network/http-client';
 import type { AudioMatch, PlayerChoices, SyncPlan } from '../planner/sync-plan-types';
 import { buildSyncPlan } from '../planner/sync-planner';
 import { buildKnownSong, withKnownSongs, withRemovedVersionsWithheld, type KnownSong } from '../song-versions/known-song';
+import { isVersionWithheld } from '../song-versions/player-version';
 import type { SongsFolder } from '../songs-folder/songs-folder';
 import { buildSongsPath, getNameKey } from '../songs-folder/songs-path';
 import { DancedanceApiError, SignedOutError, type SyncPartyList, type LibrarySongDetails } from '../dancedance-api/dancedance-api-types';
@@ -73,8 +74,9 @@ export interface SyncOutcome {
   events: ActivityEvent[];
   record: InstalledSongsRecord;
   /**
-   * The versions the team removed (withRemovedVersionsForgotten takes them out of the saved Activity); empty when the
-   * site didn't say.
+   * The versions whose maker must be forgotten: the ones on the site's removed list, and every sent song that came
+   * without its maker, since a party song can be missing from that list. withRemovedVersionsForgotten takes them out of
+   * the saved Activity.
    */
   removedSongIds?: ReadonlySet<string>;
 }
@@ -110,7 +112,9 @@ export async function runSync({ ports, settings, onPhase }: { ports: SyncPorts; 
 }
 
 async function fetchSongs(library: SyncLibrary): Promise<{ librarySongs: LibrarySongDetails[]; partyLists: SyncPartyList[] | null; removedSongIds: ReadonlySet<string> }> {
-  const [librarySongs, partyLists, removedSongIds] = await Promise.all([library.fetchLibrary(), fetchPartyListsOrUnknown(library), fetchRemovedSongIdsOrNone(library)]);
+  const [librarySongs, partyLists, listedSongIds] = await Promise.all([library.fetchLibrary(), fetchPartyListsOrUnknown(library), fetchRemovedSongIdsOrNone(library)]);
+  const sentSongs = [...librarySongs, ...(partyLists ?? []).flatMap((partyList) => partyList.songs)];
+  const removedSongIds = new Set([...listedSongIds, ...sentSongs.filter(isVersionWithheld).map((song) => song.librarySongId)]);
   return {
     librarySongs: withRemovedVersionsWithheld({ songs: librarySongs, removedSongIds }),
     partyLists: partyLists && partyLists.map((partyList) => ({ ...partyList, songs: withRemovedVersionsWithheld({ songs: partyList.songs, removedSongIds }) })),
