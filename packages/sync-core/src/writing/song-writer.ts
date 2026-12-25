@@ -134,7 +134,12 @@ async function fetchFiles({ dependencies, librarySongId, chartVersion }: { depen
 }
 
 async function writeImages({ songsFolder, folder, files }: { songsFolder: SongsFolder; folder: SongsPath; files: SongFiles }): Promise<void> {
-  for (const image of files.images) await songsFolder.writeBytes({ path: [...folder, ...buildSongsPath(image.fileName)], bytes: image.bytes });
+  for (const image of files.images) {
+    const path = [...folder, ...buildSongsPath(image.fileName)];
+    // An update brings all pictures again, and most of the time none of them changed.
+    if (await songsFolder.hasSameBytes?.({ path, bytes: image.bytes })) continue;
+    await songsFolder.writeBytes({ path, bytes: image.bytes });
+  }
 }
 
 /** Written beside the old file first, so a full disk leaves the old song file as it was. */

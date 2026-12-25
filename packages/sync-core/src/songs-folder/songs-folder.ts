@@ -35,6 +35,11 @@ export interface SongsFolder {
   /** Creates missing parent folders; replaces the file if it exists. */
   writeBytes(options: { path: SongsPath; bytes: Uint8Array }): Promise<void>;
   /**
+   * Whether the file is there with exactly these bytes, so an update can leave it alone. Leave it out where reading a
+   * file back is no cheaper than writing it: Sync then writes the file.
+   */
+  hasSameBytes?(options: { path: SongsPath; bytes: Uint8Array }): Promise<boolean>;
+  /**
    * Copies the player's music file that the audio search knows as `sourceId` (a music-folder file, a picked file or
    * an addon download) into `folder` as `<baseName>.<extension>`, converting formats StepMania can't play (ogg, mp3
    * and wav play as they are). Returns the file name it wrote. The music never leaves the player's computer.

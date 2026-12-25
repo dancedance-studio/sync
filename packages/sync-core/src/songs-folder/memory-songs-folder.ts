@@ -44,6 +44,13 @@ export class MemorySongsFolder implements SongsFolder {
     return runLikeADisk(() => { this.writeFile({ path, contents: bytes }); });
   }
 
+  hasSameBytes({ path, bytes }: { path: SongsPath; bytes: Uint8Array }): Promise<boolean> {
+    return runLikeADisk(() => {
+      const contents = this.readBytes(path);
+      return contents?.length === bytes.length && contents.every((byte, index) => byte === bytes[index]);
+    });
+  }
+
   copyMusic({ sourceId, folder, baseName }: { sourceId: string; folder: SongsPath; baseName: string }): Promise<string> {
     return runLikeADisk(() => {
       const bytes = this.musicBytesBySourceId.get(sourceId);
