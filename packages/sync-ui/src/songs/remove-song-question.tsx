@@ -19,11 +19,12 @@ export interface RemoveSongQuestionProps {
   onCancel: () => void;
 }
 
-/** Asks before a song is removed, and says which version it is and what stays in the game. It takes the focus. */
+/** Asks before a song is removed, and says which version it is and what stays in the game. */
 export function RemoveSongQuestion({ song, gameFolderPath, removal, onRemove, onCancel }: RemoveSongQuestionProps): ReactElement {
   const questionId = useId();
-  const removeButtonRef = useRef<HTMLButtonElement>(null);
-  useEffect(() => { removeButtonRef.current?.focus(); }, []);
+  const cancelButtonRef = useRef<HTMLButtonElement>(null);
+  // Not on "Remove": a player who opened the question with Enter and presses it once more must not lose the song.
+  useEffect(() => { cancelButtonRef.current?.focus(); }, []);
   const handleKeyDown = (event: KeyboardEvent<HTMLElement>): void => {
     if (event.key !== 'Escape') return;
     event.stopPropagation();
@@ -40,8 +41,8 @@ export function RemoveSongQuestion({ song, gameFolderPath, removal, onRemove, on
           : <>Deletes only <span className="sv-sync-mono">{gameFolderPath}</span>. Your audio and other songs stay.</>}
       </div>
       <div className="sv-sync-row">
-        <button ref={removeButtonRef} className="sv-sync-button sv-sync-button--danger sv-sync-button--small" type="button" onClick={onRemove}>Remove</button>
-        <button className="sv-sync-button sv-sync-button--ghost sv-sync-button--small" type="button" onClick={onCancel}>Cancel</button>
+        <button className="sv-sync-button sv-sync-button--danger sv-sync-button--small" type="button" onClick={onRemove}>Remove</button>
+        <button ref={cancelButtonRef} className="sv-sync-button sv-sync-button--ghost sv-sync-button--small" type="button" onClick={onCancel}>Cancel</button>
       </div>
     </div>
   );

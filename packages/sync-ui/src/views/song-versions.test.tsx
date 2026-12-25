@@ -236,6 +236,21 @@ describe('"Remove from game" on a grey row', () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
+  it.each([['the row', REMOVE_MIKA], ['the song’s details', 'Remove from my game']])('removes nothing when a player presses Enter twice, in %s', (_place, buttonName) => {
+    const details = buildSongDetailsById(buildInput({ librarySongs: [OWN], leftSongs: [MIKA, FOX] })).own;
+    if (!details) throw new Error('No details.');
+    const onDrawerAction = vi.fn();
+    const onSongAction = renderGreyRows({ drawer: <SongDetailsDrawer details={details} onClose={vi.fn()} onSongAction={onDrawerAction} /> });
+    clickButton(buttonName);
+    expect(screen.getByRole('alertdialog').contains(document.activeElement)).toBe(true);
+    // Enter on a button is a click on it.
+    if (document.activeElement) fireEvent.click(document.activeElement);
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(onSongAction).not.toHaveBeenCalled();
+    expect(onDrawerAction).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: buttonName }));
+  });
+
   it('leaves "Keep" working at once', () => {
     const onSongAction = renderGreyRows();
     clickButton('Keep, Night Drive by @mika_steps, calm');
