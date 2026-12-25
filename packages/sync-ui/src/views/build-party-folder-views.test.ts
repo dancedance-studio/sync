@@ -47,6 +47,14 @@ describe('party folder views', () => {
     expect(buildPartyFolderPreview({ partyFolderPlans: [], partyLists: [], now: NOW })).toBeNull();
   });
 
+  it('leaves a hidden song without a copy out of the counts and the tree', () => {
+    const hiddenSong: LibrarySongDetails = { ...LEVITATING, librarySongId: 'h', title: 'Harbor Lights', hidden: { message: 'The team removed this version.' } };
+    const partyLists = [{ ...MAYA, songs: [CHEAP_THRILLS, hiddenSong] }];
+    const partyFolderPlans = [{ ...MAYA_PLAN, songPlans: MAYA_PLAN.songPlans.slice(0, 1) }];
+    expect(buildPartyFolderViews({ partyFolderPlans, partyLists, record: buildEmptyInstalledSongsRecord(), now: NOW })).toMatchObject([{ songCountText: '1 song in your game', needsYouText: null }]);
+    expect(buildPartyFolderPreview({ partyFolderPlans, partyLists, now: NOW })?.groups[0]?.songTitles).toEqual(['Cheap Thrills']);
+  });
+
   it('says a party copy was removed from its folder, not from the game', () => {
     const entries = buildActivityEntries({ events: [{ librarySongId: 'a', kind: 'removed', at: '2026-10-31T12:00:00Z', folderPath: ['Party - Maya bday', 'Cheap Thrills'], partyListId: 'party_maya' }], librarySongs: [CHEAP_THRILLS] });
     expect(`${entries[0]?.textBefore ?? ''}${entries[0]?.highlightedText ?? ''}${entries[0]?.textAfter ?? ''}`).toBe('Removed Cheap Thrills from Party - Maya bday');

@@ -921,6 +921,7 @@ export class SyncController implements Omit<DesktopSyncBridge, 'onState'> {
       record: this.record,
       pickedSongIds: new Set(Object.keys(this.settings.pickedFilePathsBySongId)),
       addonNamesBySourceId: this.addonNamesBySourceId,
+      partyLists: outcome?.partyLists ?? null,
     };
     const songs = buildSongRows(songViewInput);
     const layoutViews = buildLayoutViews({ librarySongs: outcome?.librarySongs ?? [], record: this.record, playerGroupNames: this.playerGroupNames });

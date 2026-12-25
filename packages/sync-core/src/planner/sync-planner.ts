@@ -124,14 +124,14 @@ function planSyncedPartyFolder(options: { partyList: PartyListToSync; groupName:
   const { partyList, groupName, checks } = options;
   // "Use library version" is pressed on the row of the layout's copy. Nobody was asked about edits in this one, so they stay.
   const input: SyncPlanInput = { ...options.input, choices: { ...options.input.choices, replaceEditedSongIds: new Set() } };
-  const songs = getSongsOnce(partyList.songs);
+  const checksBySongId = new Map(checks.map((check) => [check.installedSong.librarySongId, check]));
+  const songs = getSongsOnce(partyList.songs).flatMap((song) => getSongToPlan({ song, check: checksBySongId.get(song.librarySongId) }) ?? []);
   const targetPathsBySongId = getSongFolderPaths({
     songs,
     groupNamesBySongId: new Map(songs.map((song) => [song.librarySongId, groupName])),
     record: { version: 1, installedSongs: checks.filter(isStillOurs).map((check) => check.installedSong), ownedGroupNames: [] },
     foreignFolderNamesByGroupKey: withLostFoldersAsForeign({ foreignFolderNamesByGroupKey: input.foreignFolderNamesByGroupKey, checks }),
   });
-  const checksBySongId = new Map(checks.map((check) => [check.installedSong.librarySongId, check]));
   const songIds = new Set(songs.map((song) => song.librarySongId));
   const leftChecks = checks.filter((check) => !songIds.has(check.installedSong.librarySongId));
   return {
@@ -146,6 +146,15 @@ function planSyncedPartyFolder(options: { partyList: PartyListToSync; groupName:
     ],
     forgetActions: leftChecks.filter((check) => !isStillOurs(check)).map((check) => buildForgetAction(check)),
   };
+}
+
+/**
+ * superstep has no files for a hidden song: a copy that is in the game stays as it is, so its steps count as the newest
+ * there are, and without a copy there is nothing to do or to ask the player.
+ */
+function getSongToPlan({ song, check }: { song: LibrarySong; check: InstalledSongCheck | undefined }): LibrarySong | null {
+  if (!song.hidden) return song;
+  return check && isStillOurs(check) ? { ...song, chartVersion: check.installedSong.chartVersion } : null;
 }
 
 /** The list ended, was deleted or isn't synced any more: known from the record alone, so it works after the site forgot it. */

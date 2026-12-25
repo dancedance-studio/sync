@@ -74,7 +74,8 @@ export function buildPartyFolderPreview({ partyFolderPlans, partyLists, now }: O
   if (syncedFolderPlans.length === 0) return null;
   const groups = syncedFolderPlans.slice(0, PREVIEW_FOLDER_COUNT).map((folderPlan) => {
     const partyList = partyListsById.get(folderPlan.partyListId);
-    const songTitles = (partyList?.songs ?? []).map((song) => song.title);
+    const plannedSongIds = new Set(folderPlan.songPlans.map((songPlan) => songPlan.librarySongId));
+    const songTitles = (partyList?.songs ?? []).filter((song) => !song.hidden || plannedSongIds.has(song.librarySongId)).map((song) => song.title);
     const endText = getPartyListEndText({ endsAt: partyList?.endsAt ?? null, now });
     return {
       groupName: folderPlan.groupName,

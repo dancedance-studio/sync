@@ -5,6 +5,16 @@ import type { SongsPath } from '../songs-folder/songs-path';
 export interface LibrarySong extends SongFolderFacts {
   /** Changes whenever the song's steps change on superstep. */
   chartVersion: string;
+  /**
+   * Set for a song of a party list that superstep hides from now on: it has no files to give any more, but the song
+   * stays in the list so that copies already in games stay too. Sites from before this mark leave it out.
+   */
+  hidden?: HiddenSongMark | null;
+}
+
+export interface HiddenSongMark {
+  /** superstep's own sentence for the player about why; empty when it sent none. */
+  message: string;
 }
 
 /** What the audio search found for one song (tasks 6 and 7 produce this). */

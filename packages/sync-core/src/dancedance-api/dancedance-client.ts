@@ -247,7 +247,13 @@ function parseLibrarySong(value: unknown): LibrarySongDetails {
     imageKinds: Array.isArray(song.imageKinds) ? song.imageKinds.filter((kind): kind is string => typeof kind === 'string' && /^[a-z]+$/.test(kind)) : [],
     hasFingerprint: song.hasFingerprint === true,
     groupColorKey: typeof song.groupColorKey === 'string' && song.groupColorKey.trim() !== '' ? song.groupColorKey : null,
+    ...(isHiddenMark(song.hidden) ? { hidden: { message: typeof song.hidden.message === 'string' ? song.hidden.message.trim() : '' } } : {}),
   };
+}
+
+/** Any mark counts, also one whose sentence is missing: the song's files are gone either way. */
+function isHiddenMark(value: unknown): value is { message?: unknown } {
+  return typeof value === 'object' && value !== null;
 }
 
 function parsePartyList(value: unknown): SyncPartyList {

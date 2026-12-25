@@ -48,6 +48,12 @@ describe('a song that left the library and is still in the game', () => {
     expect(getTrayStatus({ isSyncing: false, isPaused: false, songPlans: [SYNCED_PLAN, keptPlan] })).toBe('synced');
   });
 
+  it('shows the site’s own sentence when superstep hides the song, known from a party list', () => {
+    const partyLists = [{ partyListId: 'party', slug: 'friday', name: 'Friday', gameFolderName: 'Party - Friday', endsAt: null, songs: [{ ...NIGHT_DRIVE, librarySongId: 'harbor', hidden: { message: 'The team removed this version.' } }] }];
+    expect(buildSongRows({ ...buildInput(), partyLists }).map((row) => row.note)).toEqual([null, 'The team removed this version.']);
+    expect(buildSongDetailsById({ ...buildInput(), partyLists }).harbor?.statusNote).toBe('The team removed this version.');
+  });
+
   it('keeps its row and its buttons while a removal that failed waits for the next sync', () => {
     const failedRemoval: SongPlan = { ...LEFT_PLAN, status: 'syncing', actions: [{ kind: 'remove', librarySongId: 'harbor', at: ['superstep', 'Harbor Lights (2)'] }] };
     expect(buildSongRows(buildInput(failedRemoval))[1]).toMatchObject({ status: 'removed-from-library' });

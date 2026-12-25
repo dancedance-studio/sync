@@ -18,6 +18,7 @@ import {
   type SongPlan,
   type SongSyncStatus,
   type LibrarySongDetails,
+  type SyncPartyList,
 } from '@dancedance/sync-core';
 import type { ActivityEntryView, ActivityKind, DifficultyLevels, LayoutPreview, LayoutPreviewGroup, LayoutPreviewsByLayout, SongAudioSource, SongDetailsView, SongRowView, TrayStatus } from '../sync-ui-types';
 import { getGroupColorHex } from './group-colors';
@@ -54,6 +55,8 @@ export interface SongViewInput {
   pickedSongIds: ReadonlySet<string>;
   /** Which addon each downloaded file came from. */
   addonNamesBySourceId: ReadonlyMap<string, string>;
+  /** The party lists the player syncs: they say why superstep hides a song that also left the library. */
+  partyLists?: readonly SyncPartyList[] | null;
 }
 
 export function buildSongRows(input: SongViewInput): SongRowView[] {
@@ -63,6 +66,7 @@ export function buildSongRows(input: SongViewInput): SongRowView[] {
     ...getSongsLeftInGame(input).map((song) => ({
       // Also while a removal that failed waits for the next sync, so the player can still change their mind.
       ...buildSongRow({ input, song, status: 'removed-from-library' }),
+      note: getHiddenSongMessage({ partyLists: input.partyLists, librarySongId: song.librarySongId }),
       ...(plansBySongId.get(song.librarySongId)?.isKeptInGame === true ? { statusActions: [] } : {}),
     })),
   ];
@@ -143,6 +147,11 @@ function getSongNote({ input, librarySongId }: { input: SongViewInput; librarySo
   if (!result) return null;
   if (result.match.kind === 'not-found' && result.match.isWaitingForAddon) return result.addonMessages[0] ?? 'Waiting for an addon · we’ll try again';
   return result.match.kind === 'matched' ? null : (result.addonMessages[0] ?? null);
+}
+
+function getHiddenSongMessage({ partyLists, librarySongId }: { partyLists: readonly SyncPartyList[] | null | undefined; librarySongId: string }): string | null {
+  const songs = (partyLists ?? []).flatMap((partyList) => partyList.songs);
+  return songs.find((song) => song.librarySongId === librarySongId && song.hidden)?.hidden?.message || null;
 }
 
 /** Five levels in the game's order, null where a chart doesn't exist. */

@@ -110,7 +110,8 @@ async function fetchPartyListsOrUnknown(library: SyncLibrary): Promise<SyncParty
 
 /**
  * Only songs that aren't (still) in the game need audio; installed songs keep the music they have. A party song needs
- * it for each list that has no copy yet, but is searched once, even when it is in the library and in several lists.
+ * it for each list that has no copy yet, but is searched once, even when it is in the library and in several lists. A
+ * hidden song has nothing on superstep that music could be checked against.
  */
 function getSongsNeedingAudio(options: { librarySongs: readonly LibrarySongDetails[]; partyLists: readonly SyncPartyList[] | null; checks: readonly InstalledSongCheck[]; partyFolderChecks: readonly PartyFolderCheck[] }): LibrarySongDetails[] {
   const installedSongIds = getInstalledSongIds(options.checks);
@@ -119,7 +120,7 @@ function getSongsNeedingAudio(options: { librarySongs: readonly LibrarySongDetai
   for (const song of options.librarySongs.filter((librarySong) => !installedSongIds.has(librarySong.librarySongId))) songsById.set(song.librarySongId, song);
   for (const partyList of options.partyLists ?? []) {
     const installedCopyIds = installedCopyIdsByPartyListId.get(partyList.partyListId) ?? new Set<string>();
-    for (const song of partyList.songs.filter((partySong) => !installedCopyIds.has(partySong.librarySongId) && !songsById.has(partySong.librarySongId))) songsById.set(song.librarySongId, song);
+    for (const song of partyList.songs.filter((partySong) => !partySong.hidden && !installedCopyIds.has(partySong.librarySongId) && !songsById.has(partySong.librarySongId))) songsById.set(song.librarySongId, song);
   }
   return [...songsById.values()];
 }
