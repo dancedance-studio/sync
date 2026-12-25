@@ -19,11 +19,15 @@ const SONG_FOLDER = ['superstep', 'Night Drive'];
 const INSTALLED_SONG: InstalledSong = { librarySongId: SONG_ID, chartVersion: 'v1', installId: 'install-1', folderPath: SONG_FOLDER, chartHashesByFileName: { 'Night Drive.ssc': getChartHash(LIBRARY_STEPS) }, music: { fileName: 'music.ogg', shiftSeconds: 0 }, installedAt: '2026-12-24T10:00:00Z' };
 
 let workFolder: string;
+let copiedText = '';
 let librarySongs: unknown[];
+/** null: a site from before the list of removed versions. */
+let removedSongIds: string[] | null;
 
 beforeEach(async () => {
   workFolder = await mkdtemp(path.join(os.tmpdir(), 'dancedance-controller-'));
   librarySongs = [LIBRARY_SONG];
+  removedSongIds = null;
   vi.stubGlobal('fetch', (url: string) => Promise.resolve(answerLikeTheSite(new URL(url).pathname)));
   const record: InstalledSongsRecord = { version: 1, installedSongs: [INSTALLED_SONG], ownedGroupNames: ['superstep'] };
   await writeSongFile({ fileName: 'Night Drive.ssc', text: LIBRARY_STEPS });
@@ -39,6 +43,7 @@ afterEach(async () => {
 
 function answerLikeTheSite(pathname: string): Response {
   if (pathname === '/api/sync/library') return Response.json(librarySongs);
+  if (pathname === '/api/sync/library/removed' && removedSongIds) return Response.json({ songIds: removedSongIds });
   if (pathname === `/api/sync/songs/${SONG_ID}/ssc`) return new Response(LIBRARY_STEPS);
   return Response.json({ error: 'Not found.' }, { status: 404 });
 }
@@ -75,7 +80,7 @@ async function startController(): Promise<SyncController> {
     dataFolder: path.join(workFolder, 'data'), appDataFolder: workFolder, siteUrl: 'https://site.test', appVersion: '0.0.0', computerName: 'PC', systemName: 'Windows 11',
     tokenStore: { load: () => Promise.resolve('device-token') }, pairedBrowserStore: { load: () => Promise.resolve([]), save: () => Promise.resolve() }, bridgeOrigins: [], audioBridge: {}, appUpdater: null,
     startWithWindows: { command: null, apply: () => undefined }, readInstallerChoices: () => Promise.resolve(null),
-    services: { isGameRunning: () => Promise.resolve(false) }, onStateChange: () => undefined, logSupportLine: () => undefined,
+    services: { isGameRunning: () => Promise.resolve(false), writeClipboard: (text: string) => { copiedText = text; return Promise.resolve(); } }, onStateChange: () => undefined, logSupportLine: () => undefined,
   };
   const controller = new SyncController(options as unknown as SyncControllerOptions);
   await controller.initialize();
@@ -198,5 +203,49 @@ describe('a sync that was cut off', () => {
     await (await startController()).syncNow();
     expect((await readdir(groupFolder)).sort()).toEqual(['.dancedance-new-unknown', 'Night Drive']);
     expect(await readFile(path.join(workFolder, 'data', 'installed-songs.json'), 'utf8')).not.toContain('startedWrites');
+  });
+});
+
+describe('a player’s version of a song', () => {
+  const PLAYERS_SONG = { ...LIBRARY_SONG, chartVersion: 'v2', songPageId: 'page_night', playerVersion: { maker: { kind: 'named', name: '@mika_steps' }, label: 'calm', numberOnPage: null, ladderStatus: 'pending' } };
+
+  it('names its maker in the row, in Activity and in the support log', async () => {
+    librarySongs = [PLAYERS_SONG];
+    const controller = await startController();
+    await controller.syncNow();
+    const { songs, activity } = await controller.getState();
+    expect(songs[0]?.version).toEqual({ makerName: '@mika_steps', isMakerNamed: true, labelText: 'calm', ladderStatus: 'pending' });
+    expect(activity[0]).toMatchObject({ textBefore: 'Updated ', highlightedText: 'Night Drive', version: { makerName: '@mika_steps', labelText: 'calm' }, textAfter: '' });
+    await controller.copyActivityDetails();
+    expect(copiedText).toMatch(/Z Updated Night Drive by @mika_steps · calm — superstep\/Night Drive$/);
+  });
+
+  it('keeps its title, artist and maker when it leaves the library, also after a restart', async () => {
+    librarySongs = [PLAYERS_SONG];
+    await (await startController()).syncNow();
+    librarySongs = [];
+    const restarted = await startController();
+    await restarted.syncNow();
+    expect((await restarted.getState()).songs).toMatchObject([{ title: 'Night Drive', artist: 'Lumen Park', status: 'removed-from-library', version: { makerName: '@mika_steps', labelText: 'calm', ladderStatus: null } }]);
+  });
+
+  it('leaves no name and no label in the window, the record or the settings once the team removed it', async () => {
+    librarySongs = [PLAYERS_SONG];
+    const controller = await startController();
+    await controller.syncNow();
+    librarySongs = [];
+    removedSongIds = [SONG_ID];
+    await controller.syncNow();
+    const state = await controller.getState();
+    expect(state.songs).toMatchObject([{ title: 'Night Drive', version: { makerName: 'another player', labelText: null, ladderStatus: null } }]);
+    expect(state.activity[0]).toMatchObject({ highlightedText: 'Night Drive', version: { makerName: 'another player', labelText: null } });
+    const savedFiles = await Promise.all((await readdir(path.join(workFolder, 'data'))).map((fileName) => readFile(path.join(workFolder, 'data', fileName), 'utf8')));
+    expect(`${JSON.stringify(state)}${savedFiles.join('')}`).not.toMatch(/mika_steps|calm/);
+  });
+
+  it('copies lines from before versions to the support log as they always were', async () => {
+    await saveSettings({ activity: [{ librarySongId: SONG_ID, kind: 'added', at: '2026-12-24T10:00:00Z', folderPath: SONG_FOLDER }] });
+    await (await startController()).copyActivityDetails();
+    expect(copiedText).toContain('\n2026-12-24T10:00:00Z added superstep/Night Drive');
   });
 });
