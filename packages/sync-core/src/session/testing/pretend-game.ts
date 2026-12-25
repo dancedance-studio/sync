@@ -73,6 +73,7 @@ export class PretendGame {
       downloadAddonFile: () => Promise.reject(new Error('unused')),
       createId: () => `id-${String((this.idCount += 1))}`,
       getNow: () => '2026-12-25T12:00:00Z',
+      isOnlySync: true,
     };
   }
 

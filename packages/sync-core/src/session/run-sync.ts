@@ -14,6 +14,7 @@ import type { SongsFolder } from '../songs-folder/songs-folder';
 import { buildSongsPath, getNameKey } from '../songs-folder/songs-path';
 import { DancedanceApiError, SignedOutError, type SyncPartyList, type LibrarySongDetails } from '../dancedance-api/dancedance-api-types';
 import { buildAddonSongFacts } from '../dancedance-api/dancedance-client';
+import { recoverInterruptedWrites } from '../writing/interrupted-writes';
 import type { LibraryFiles } from '../writing/song-writer';
 import { carryOutSyncPlan, type ActivityEvent, type SyncProgress } from '../writing/sync-executor';
 
@@ -41,6 +42,11 @@ export interface SyncPorts {
   downloadAddonFile: DownloadAddonFile;
   createId: () => string;
   getNow: () => string;
+  /**
+   * True when no other sync can be using this record while this one runs (the app runs once, and one sync at a time).
+   * Only then does Sync remove hidden folders that a cut-off sync left behind; leave it out when it isn't certain.
+   */
+  isOnlySync?: boolean;
 }
 
 export interface SyncSettings {
@@ -71,14 +77,16 @@ export interface SyncOutcome {
  */
 export async function runSync({ ports, settings, onPhase }: { ports: SyncPorts; settings: SyncSettings; onPhase?: (phase: SyncPhase) => void }): Promise<SyncOutcome> {
   onPhase?.({ kind: 'reading-library' });
-  const [record, librarySongs, partyLists] = await Promise.all([ports.recordStore.load(), ports.library.fetchLibrary(), fetchPartyListsOrUnknown(ports.library)]);
+  const [savedRecord, librarySongs, partyLists] = await Promise.all([ports.recordStore.load(), ports.library.fetchLibrary(), fetchPartyListsOrUnknown(ports.library)]);
+  const record = await recoverInterruptedWrites({ songsFolder: ports.songsFolder, isOnlySync: ports.isOnlySync === true, record: savedRecord });
+  if (record !== savedRecord) await ports.recordStore.save(record);
   const songs = { librarySongs, partyLists };
   const checks = await checkInstalledSongs({ songsFolder: ports.songsFolder, record });
   const partyFolderChecks = await checkPartyFolders({ songsFolder: ports.songsFolder, record });
   const songsNeedingAudio = getSongsNeedingAudio({ librarySongs, partyLists, checks, partyFolderChecks });
   const audioResultsBySongId = await findAudioForSongsThatNeedIt({ ports, settings, songsNeedingAudio, onPhase });
   const plan = await buildPlan({ ports, settings, songs, record, checks, partyFolderChecks, audioResultsBySongId });
-  const result = await carryOutSyncPlan({ plan, record, dependencies: { songsFolder: ports.songsFolder, libraryFiles: ports.library, createId: ports.createId, getNow: ports.getNow }, onRecordChange: (changed) => ports.recordStore.save(changed), onProgress: (progress) => onPhase?.({ kind: 'writing', progress }) });
+  const result = await carryOutSyncPlan({ plan, record, dependencies: { songsFolder: ports.songsFolder, libraryFiles: ports.library, createId: ports.createId, getNow: ports.getNow }, onRecordChange: (changed) => ports.recordStore.save(changed), onWriteStart: (changed) => ports.recordStore.save(changed), onProgress: (progress) => onPhase?.({ kind: 'writing', progress }) });
   await ports.recordStore.save(result.record);
   const finalChecks = await checkInstalledSongs({ songsFolder: ports.songsFolder, record: result.record });
   const finalPartyFolderChecks = await checkPartyFolders({ songsFolder: ports.songsFolder, record: result.record });

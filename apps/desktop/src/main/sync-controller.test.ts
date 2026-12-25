@@ -1,8 +1,8 @@
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { buildSongFolderMarkerText, getChartHash, SONG_FOLDER_MARKER_FILE_NAME, type InstalledSong, type InstalledSongsRecord, type SongsPath } from '@dancedance/sync-core';
+import { buildSongFolderMarkerText, getChartHash, SONG_FOLDER_MARKER_FILE_NAME, type InstalledSong, type InstalledSongsRecord, type SongsPath, type StartedWrite } from '@dancedance/sync-core';
 import { buildDefaultSettings, type DesktopSettings } from './desktop-settings';
 import { SyncController, type SyncControllerOptions } from './sync-controller';
 
@@ -22,7 +22,7 @@ let workFolder: string;
 let librarySongs: unknown[];
 
 beforeEach(async () => {
-  workFolder = await mkdtemp(path.join(os.tmpdir(), 'dancedance-choices-'));
+  workFolder = await mkdtemp(path.join(os.tmpdir(), 'dancedance-controller-'));
   librarySongs = [LIBRARY_SONG];
   vi.stubGlobal('fetch', (url: string) => Promise.resolve(answerLikeTheSite(new URL(url).pathname)));
   const record: InstalledSongsRecord = { version: 1, installedSongs: [INSTALLED_SONG], ownedGroupNames: ['superstep'] };
@@ -166,5 +166,17 @@ describe('a song that left the library', () => {
     await controller.runSongAction({ librarySongId: SONG_ID, action: 'keep-in-game' });
     await controller.runSongAction({ librarySongId: SONG_ID, action: 'remove-from-game' });
     await expect(readSteps()).rejects.toThrow('ENOENT');
+  });
+});
+
+describe('a sync that was cut off', () => {
+  it('leaves no hidden folder behind after the next one, and folders without a note stay', async () => {
+    const startedWrite: StartedWrite = { installId: 'install-2', groupName: 'superstep', installedSong: null, partyFolder: null };
+    await writeDataFile({ fileName: 'installed-songs.json', value: { version: 1, installedSongs: [INSTALLED_SONG], ownedGroupNames: ['superstep'], startedWrites: [startedWrite] } });
+    const groupFolder = path.join(workFolder, 'Songs', 'superstep');
+    for (const folderName of ['.dancedance-new-install-2', '.dancedance-new-unknown']) await mkdir(path.join(groupFolder, folderName, 'inside'), { recursive: true });
+    await (await startController()).syncNow();
+    expect((await readdir(groupFolder)).sort()).toEqual(['.dancedance-new-unknown', 'Night Drive']);
+    expect(await readFile(path.join(workFolder, 'data', 'installed-songs.json'), 'utf8')).not.toContain('startedWrites');
   });
 });

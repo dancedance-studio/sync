@@ -1,5 +1,6 @@
 import { findInstalledSong, withInstalledSong, withOwnedGroup, withoutInstalledSong, type InstalledSong, type InstalledSongsRecord } from '../ownership/installed-songs';
 import { buildPartyFolderSongsRecord, findPartyFolder, getPartyFolders, withPartyFolder, type PartyFolder } from '../ownership/party-folders';
+import { getStartedWrites, withStartedWrites } from '../ownership/started-writes';
 import type { PartyFolderPlan, SongPlan, SyncAction, SyncPlan } from '../planner/sync-plan-types';
 import { buildSongsPath, getNameKey } from '../songs-folder/songs-path';
 import { addSong, moveSong, removeSong, updateSong, type SongWriterDependencies } from './song-writer';
@@ -40,6 +41,8 @@ export async function carryOutSyncPlan(options: {
   dependencies: SongWriterDependencies;
   onProgress?: (progress: SyncProgress) => void;
   onRecordChange?: (record: InstalledSongsRecord) => Promise<void>;
+  /** Called with the record and its note about a change just before the change; saving it lets the next sync finish or clean up. */
+  onWriteStart?: (record: InstalledSongsRecord) => Promise<void>;
 }): Promise<SyncResult> {
   const partyFolderPlans = options.plan.partyFolderPlans ?? [];
   const layoutRecord = options.plan.forgetActions.reduce((current, action) => withoutInstalledSong({ record: current, librarySongId: action.librarySongId }), options.record);
@@ -47,10 +50,19 @@ export async function carryOutSyncPlan(options: {
   const events: ActivityEvent[] = [];
   const songWorks = getSongWorks(options.plan);
   for (const [index, songWork] of songWorks.entries()) {
+    const recordBefore = record;
+    const startedWritesBefore = getStartedWrites(recordBefore);
+    let startedWrites = startedWritesBefore;
+    const dependencies: SongWriterDependencies = { ...options.dependencies, onWriteStart: async (startedWrite) => {
+      startedWrites = [...startedWrites, startedWrite];
+      await options.onWriteStart?.(withStartedWrites({ record: recordBefore, startedWrites }));
+    } };
     const result = songWork.partyFolderPlan
-      ? await carryOutPartySongPlan({ songPlan: songWork.songPlan, partyFolderPlan: songWork.partyFolderPlan, record, dependencies: options.dependencies })
-      : await carryOutSongPlan({ songPlan: songWork.songPlan, record, dependencies: options.dependencies });
-    record = result.record;
+      ? await carryOutPartySongPlan({ songPlan: songWork.songPlan, partyFolderPlan: songWork.partyFolderPlan, record, dependencies })
+      : await carryOutSongPlan({ songPlan: songWork.songPlan, record, dependencies });
+    // A failed song may have left its hidden folder behind (a program held it open), so its notes stay for the next sync.
+    const hasFailed = result.events.some((event) => event.kind === 'failed');
+    record = withStartedWrites({ record: result.record, startedWrites: hasFailed ? startedWrites : startedWritesBefore });
     events.push(...result.events);
     await options.onRecordChange?.(record);
     options.onProgress?.({ doneSongCount: index + 1, totalSongCount: songWorks.length, librarySongId: songWork.songPlan.librarySongId });
@@ -84,7 +96,9 @@ function withPartyFolderForgetActions({ record, partyFolderPlans }: { record: In
 async function carryOutPartySongPlan(options: { songPlan: SongPlan; partyFolderPlan: PartyFolderPlan; record: InstalledSongsRecord; dependencies: SongWriterDependencies }): Promise<SyncResult> {
   const { partyFolderPlan, record } = options;
   const songsRecord = buildPartyFolderSongsRecord({ record, partyListId: partyFolderPlan.partyListId });
-  const result = await carryOutSongPlan({ songPlan: options.songPlan, record: songsRecord, dependencies: options.dependencies });
+  const { partyListId, listName, baseName, groupName } = partyFolderPlan;
+  const dependencies: SongWriterDependencies = { ...options.dependencies, onWriteStart: (startedWrite) => options.dependencies.onWriteStart?.({ ...startedWrite, partyFolder: { partyListId, listName, baseName, groupName } }) ?? Promise.resolve() };
+  const result = await carryOutSongPlan({ songPlan: options.songPlan, record: songsRecord, dependencies });
   const partyFolder = buildPartyFolder({ partyFolderPlan, installedSongs: result.record.installedSongs });
   return {
     record: withPartyFolder({ record: { ...record, ownedGroupNames: result.record.ownedGroupNames }, partyFolder }),
@@ -121,7 +135,7 @@ async function carryOutAction({ action, record, dependencies }: { action: SyncAc
   const installedSong = findInstalledSong({ record, librarySongId: action.librarySongId });
   if (!installedSong) throw new SongWriteError({ failure: 'other', message: 'Sync lost track of this song. Sync again.' });
   if (action.kind === 'update') return withSongInGroup({ record, installedSong: await updateSong({ dependencies, action, installedSong }) });
-  if (action.kind === 'move') return withSongInGroup({ record, installedSong: await moveSong({ songsFolder, installedSong, to: action.to }) });
+  if (action.kind === 'move') return withSongInGroup({ record, installedSong: await moveSong({ dependencies, installedSong, to: action.to }) });
   await removeSong({ songsFolder, installedSong });
   return withoutInstalledSong({ record, librarySongId: action.librarySongId });
 }

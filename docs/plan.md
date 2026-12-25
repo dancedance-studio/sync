@@ -65,7 +65,8 @@ The website (a private repo) installs `sync-core` and `sync-ui` from npm under t
 4. **Write to the game.** In a temporary folder next to the target: the `.ssc` (with `#MUSIC` pointing at the
    player's file and the corrected `#OFFSET`), the music file (ogg, mp3 and wav as they are; other formats as WAV,
    which StepMania plays), images and the marker. Then rename it into place, so
-   a half-written song never appears in the game.
+   a half-written song never appears in the game. Right before each change Sync notes it in its own record, so the next
+   sync can finish or clean up after one that was cut off. A folder without such a note is never cleaned up.
 
 ## Folder layout
 

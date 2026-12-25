@@ -848,6 +848,8 @@ export class SyncController implements Omit<DesktopSyncBridge, 'onState'> {
       downloadAddonFile: (options) => this.downloadAddonFile(options),
       createId: randomUUID,
       getNow: () => new Date().toISOString(),
+      // One copy of the app per data folder (the single-instance lock), and its syncs take turns with the record.
+      isOnlySync: true,
     };
   }
 
