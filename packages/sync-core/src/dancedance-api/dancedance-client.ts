@@ -4,6 +4,7 @@ import { ENVELOPE_RATE_HERTZ } from '../audio-matching/onset-envelope';
 import { PARTY_FOLDER_PREFIX } from '../layout/party-folder-names';
 import { LINK_JOB_WAIT_MILLISECONDS, parseLinkJobOrNull, parseLinkJobState, type LinkJob, type LinkJobAnswer, type LinkJobAudio, type LinkJobDelivery, type LinkJobsApi, type LinkJobState, type SyncPresence } from '../link-jobs/link-job-protocol';
 import type { FileUploadHttpClient, HttpClient, HttpRequest, HttpResponse } from '../network/http-client';
+import { parseSongVersionFields } from '../song-versions/player-version';
 import type { SongFiles, LibraryFiles } from '../writing/song-writer';
 import type { ComputerSongReport } from './computer-songs';
 import { SignedOutError, DancedanceApiError, type DeviceCode, type DeviceDescription, type DeviceSignInPoll, type SyncAccount, type SyncPartyList, type LibrarySongDetails } from './dancedance-api-types';
@@ -66,6 +67,19 @@ export class DancedanceClient implements LibraryFiles, LinkJobsApi {
     const parsedLists = partyLists.map((partyList) => parsePartyList(partyList));
     for (const song of parsedLists.flatMap((partyList) => partyList.songs)) this.imageKindsBySongId.set(song.librarySongId, song.imageKinds);
     return parsedLists;
+  }
+
+  /**
+   * The versions superstep's team removed: Sync forgets who made them. null from a site without this list: it answers
+   * 404, or its web page instead of JSON.
+   */
+  async fetchRemovedSongIds(): Promise<string[] | null> {
+    const response = await this.httpClient.requestText(this.buildRequest({ path: '/library/removed', maxResponseBytes: MAX_JSON_BYTES }));
+    if (response.status === 404) return null;
+    assertOk(response);
+    const body = parseJsonOrNull(response.body);
+    if (typeof body !== 'object' || body === null || !('songIds' in body) || !Array.isArray(body.songIds)) return null;
+    return body.songIds.filter((songId): songId is string => typeof songId === 'string');
   }
 
   /**
@@ -248,6 +262,7 @@ function parseLibrarySong(value: unknown): LibrarySongDetails {
     hasFingerprint: song.hasFingerprint === true,
     groupColorKey: typeof song.groupColorKey === 'string' && song.groupColorKey.trim() !== '' ? song.groupColorKey : null,
     ...(isHiddenMark(song.hidden) ? { hidden: { message: typeof song.hidden.message === 'string' ? song.hidden.message.trim() : '' } } : {}),
+    ...parseSongVersionFields(song),
   };
 }
 

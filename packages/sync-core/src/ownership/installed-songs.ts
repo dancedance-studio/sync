@@ -1,4 +1,5 @@
 import { getNameKey, getPathKey, type SongsPath } from '../songs-folder/songs-path';
+import type { KnownSong } from '../song-versions/known-song';
 import type { GeneratedSong } from './generated-songs';
 import type { PartyFolder } from './party-folders';
 import type { StartedWrite } from './started-writes';
@@ -17,6 +18,8 @@ export interface InstalledSong {
   /** The player's music as it sits in the song folder, and how far the steps were moved to fit it. */
   music: InstalledMusic;
   installedAt: string;
+  /** What superstep last said about the song. Missing in records from before Sync kept it. */
+  known?: KnownSong;
 }
 
 export interface InstalledMusic {

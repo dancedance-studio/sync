@@ -1,7 +1,8 @@
 import type { PartyListToSync, LibrarySong } from '../planner/sync-plan-types';
+import type { SongVersionFields } from '../song-versions/player-version';
 
 /** A song in the player's library, as GET /api/sync/library describes it. */
-export interface LibrarySongDetails extends LibrarySong {
+export interface LibrarySongDetails extends LibrarySong, SongVersionFields {
   slug: string;
   album: string | null;
   lengthSeconds: number;

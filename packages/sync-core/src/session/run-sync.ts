@@ -10,6 +10,7 @@ import { checkPartyFolders, getOwnSongFolderKeys, type PartyFolderCheck } from '
 import { HttpRequestError, type HttpClient } from '../network/http-client';
 import type { AudioMatch, PlayerChoices, SyncPlan } from '../planner/sync-plan-types';
 import { buildSyncPlan } from '../planner/sync-planner';
+import { buildKnownSong, withKnownSongs, withRemovedVersionsWithheld, type KnownSong } from '../song-versions/known-song';
 import type { SongsFolder } from '../songs-folder/songs-folder';
 import { buildSongsPath, getNameKey } from '../songs-folder/songs-path';
 import { DancedanceApiError, SignedOutError, type SyncPartyList, type LibrarySongDetails } from '../dancedance-api/dancedance-api-types';
@@ -30,6 +31,8 @@ export interface SyncLibrary extends LibraryFiles {
   fetchFingerprint(librarySongId: string): Promise<AudioFingerprint>;
   /** The party lists the player syncs; null from a site without party lists. A library without it syncs no party folders. */
   fetchPartyLists?(): Promise<SyncPartyList[] | null>;
+  /** The versions the team removed, whose maker Sync forgets; null from a site without that list. */
+  fetchRemovedSongIds?(): Promise<string[] | null>;
 }
 
 export interface SyncPorts {
@@ -69,6 +72,11 @@ export interface SyncOutcome {
   audioResultsBySongId: ReadonlyMap<string, AudioSearchResult>;
   events: ActivityEvent[];
   record: InstalledSongsRecord;
+  /**
+   * The versions the team removed (withRemovedVersionsForgotten takes them out of the saved Activity); empty when the
+   * site didn't say.
+   */
+  removedSongIds?: ReadonlySet<string>;
 }
 
 /**
@@ -77,8 +85,15 @@ export interface SyncOutcome {
  */
 export async function runSync({ ports, settings, onPhase }: { ports: SyncPorts; settings: SyncSettings; onPhase?: (phase: SyncPhase) => void }): Promise<SyncOutcome> {
   onPhase?.({ kind: 'reading-library' });
-  const [savedRecord, librarySongs, partyLists] = await Promise.all([ports.recordStore.load(), ports.library.fetchLibrary(), fetchPartyListsOrUnknown(ports.library)]);
-  const record = await recoverInterruptedWrites({ songsFolder: ports.songsFolder, isOnlySync: ports.isOnlySync === true, record: savedRecord });
+  const [savedRecord, { librarySongs, partyLists, removedSongIds }] = await Promise.all([ports.recordStore.load(), fetchSongs(ports.library)]);
+  const recoveredRecord = await recoverInterruptedWrites({ songsFolder: ports.songsFolder, isOnlySync: ports.isOnlySync === true, record: savedRecord });
+  const partySongs = partyLists && partyLists.flatMap((partyList) => partyList.songs);
+  const record = withKnownSongs({ record: recoveredRecord, answer: { librarySongs, partySongs, removedSongIds } });
+  const sentSongsById = new Map([...(partySongs ?? []), ...librarySongs].map((song) => [song.librarySongId, song]));
+  const getKnownSong = (librarySongId: string): KnownSong | undefined => {
+    const song = sentSongsById.get(librarySongId);
+    return song && buildKnownSong(song);
+  };
   if (record !== savedRecord) await ports.recordStore.save(record);
   const songs = { librarySongs, partyLists };
   const checks = await checkInstalledSongs({ songsFolder: ports.songsFolder, record });
@@ -86,12 +101,31 @@ export async function runSync({ ports, settings, onPhase }: { ports: SyncPorts; 
   const songsNeedingAudio = getSongsNeedingAudio({ librarySongs, partyLists, checks, partyFolderChecks });
   const audioResultsBySongId = await findAudioForSongsThatNeedIt({ ports, settings, songsNeedingAudio, onPhase });
   const plan = await buildPlan({ ports, settings, songs, record, checks, partyFolderChecks, audioResultsBySongId });
-  const result = await carryOutSyncPlan({ plan, record, dependencies: { songsFolder: ports.songsFolder, libraryFiles: ports.library, createId: ports.createId, getNow: ports.getNow }, onRecordChange: (changed) => ports.recordStore.save(changed), onWriteStart: (changed) => ports.recordStore.save(changed), onProgress: (progress) => onPhase?.({ kind: 'writing', progress }) });
+  const result = await carryOutSyncPlan({ plan, record, dependencies: { songsFolder: ports.songsFolder, libraryFiles: ports.library, createId: ports.createId, getNow: ports.getNow, getKnownSong }, onRecordChange: (changed) => ports.recordStore.save(changed), onWriteStart: (changed) => ports.recordStore.save(changed), onProgress: (progress) => onPhase?.({ kind: 'writing', progress }) });
   await ports.recordStore.save(result.record);
   const finalChecks = await checkInstalledSongs({ songsFolder: ports.songsFolder, record: result.record });
   const finalPartyFolderChecks = await checkPartyFolders({ songsFolder: ports.songsFolder, record: result.record });
   const finalPlan = await buildPlan({ ports, settings, songs, record: result.record, checks: finalChecks, partyFolderChecks: finalPartyFolderChecks, audioResultsBySongId });
-  return { librarySongs, partyLists, finalPlan, audioResultsBySongId, events: result.events, record: result.record };
+  return { librarySongs, partyLists, finalPlan, audioResultsBySongId, events: result.events, record: result.record, removedSongIds };
+}
+
+async function fetchSongs(library: SyncLibrary): Promise<{ librarySongs: LibrarySongDetails[]; partyLists: SyncPartyList[] | null; removedSongIds: ReadonlySet<string> }> {
+  const [librarySongs, partyLists, removedSongIds] = await Promise.all([library.fetchLibrary(), fetchPartyListsOrUnknown(library), fetchRemovedSongIdsOrNone(library)]);
+  return {
+    librarySongs: withRemovedVersionsWithheld({ songs: librarySongs, removedSongIds }),
+    partyLists: partyLists && partyLists.map((partyList) => ({ ...partyList, songs: withRemovedVersionsWithheld({ songs: partyList.songs, removedSongIds }) })),
+    removedSongIds,
+  };
+}
+
+/** Without an answer nothing is forgotten and the sync goes on: the next one asks again. */
+async function fetchRemovedSongIdsOrNone(library: SyncLibrary): Promise<ReadonlySet<string>> {
+  try {
+    return new Set(await library.fetchRemovedSongIds?.());
+  } catch (error) {
+    if (error instanceof SignedOutError) throw error;
+    return new Set();
+  }
 }
 
 /**

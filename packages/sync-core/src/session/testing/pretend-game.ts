@@ -33,6 +33,10 @@ export class PretendLibrary implements SyncLibrary {
     return Promise.resolve(this.partyLists);
   }
 
+  fetchRemovedSongIds(): Promise<string[] | null> {
+    return Promise.resolve(null);
+  }
+
   fetchFingerprint(librarySongId: string): Promise<AudioFingerprint> {
     this.fetchedFingerprintIds.push(librarySongId);
     const failure = this.failuresBySongId.get(librarySongId);

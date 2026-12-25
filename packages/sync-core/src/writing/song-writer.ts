@@ -4,6 +4,7 @@ import type { InstalledSong } from '../ownership/installed-songs';
 import type { StartedWrite } from '../ownership/started-writes';
 import { buildSongFolderMarkerText, SONG_FOLDER_MARKER_FILE_NAME } from '../ownership/song-folder-marker';
 import type { SyncAction } from '../planner/sync-plan-types';
+import type { KnownSong } from '../song-versions/known-song';
 import { buildPlayerSsc } from '../ssc/player-ssc';
 import { SongsFolderError, type SongsFolder } from '../songs-folder/songs-folder';
 import { buildSongsPath, type SongsPath } from '../songs-folder/songs-path';
@@ -34,6 +35,8 @@ export interface SongWriterDependencies {
   libraryFiles: LibraryFiles;
   createId: () => string;
   getNow: () => string;
+  /** What superstep says about a song, kept with the copy that is added. */
+  getKnownSong?: (librarySongId: string) => KnownSong | undefined;
   /** Saves the note about a change just before the change is made, so a sync that is cut off can be put right later. */
   onWriteStart?: (startedWrite: StartedWrite) => Promise<void>;
 }
@@ -61,7 +64,8 @@ export async function addSong({ dependencies, action }: { dependencies: SongWrit
     const sscText = buildPlayerSsc({ sscText: files.sscText, musicFileName, shiftSeconds: music.shiftSeconds, videoFileName });
     await writeImages({ songsFolder, folder: temporaryPath, files });
     await songsFolder.writeText({ path: [...temporaryPath, sscFileName], text: sscText });
-    const installedSong: InstalledSong = { librarySongId: action.librarySongId, chartVersion: action.chartVersion, installId, folderPath: action.to, chartHashesByFileName: { [sscFileName]: getChartHash(sscText) }, music, installedAt: dependencies.getNow() };
+    const known = dependencies.getKnownSong?.(action.librarySongId);
+    const installedSong: InstalledSong = { librarySongId: action.librarySongId, chartVersion: action.chartVersion, installId, folderPath: action.to, chartHashesByFileName: { [sscFileName]: getChartHash(sscText) }, music, installedAt: dependencies.getNow(), ...(known ? { known } : {}) };
     await songsFolder.writeText({ path: [...temporaryPath, SONG_FOLDER_MARKER_FILE_NAME], text: buildSongFolderMarkerText(installedSong) });
     await dependencies.onWriteStart?.({ installId, groupName, installedSong, partyFolder: null });
     await songsFolder.rename({ from: temporaryPath, to: action.to });
