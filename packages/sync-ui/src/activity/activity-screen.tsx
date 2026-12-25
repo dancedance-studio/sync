@@ -103,6 +103,11 @@ export function ActivityScreen(props: ActivityScreenProps): ReactElement {
   );
 }
 
+/** " by @mika_steps · calm", each name in its own <bdi> so it never turns the order of the line. */
+function ActivityVersion({ version: { makerName, labelText } }: { version: NonNullable<ActivityEntryView['version']> }): ReactElement {
+  return <>{makerName !== null && <> by <bdi>{makerName}</bdi></>}{labelText !== null && <> · <bdi>{labelText}</bdi></>}</>;
+}
+
 function ActivityEntry({ entry, isOpen, onToggle }: { entry: ActivityEntryView; isOpen: boolean; onToggle: () => void }): ReactElement {
   const display = ACTIVITY_KIND_DISPLAYS[entry.kind];
   const detailsId = `sv-sync-activity-${entry.entryId}`;
@@ -111,7 +116,7 @@ function ActivityEntry({ entry, isOpen, onToggle }: { entry: ActivityEntryView; 
       <button className="sv-sync-timeline-head" type="button" aria-expanded={isOpen} aria-controls={detailsId} onClick={onToggle}>
         <span className={joinClassNames('sv-sync-timeline-icon', display.toneClassName)}><Icon name={display.iconName} size={18} strokeWidth={2.4} /></span>
         <span className="sv-sync-min-width-0">
-          <span className="sv-sync-timeline-text" dir="auto">{entry.textBefore}<b dir="auto">{entry.highlightedText}</b>{entry.textAfter}</span>
+          <span className="sv-sync-timeline-text" dir="auto">{entry.textBefore}<b dir="auto">{entry.highlightedText}</b>{entry.version && <ActivityVersion version={entry.version} />}{entry.textAfter}</span>
           <span className="sv-sync-timeline-summary">{entry.summaryText}</span>
         </span>
         <span className="sv-sync-timeline-time"><span className="sv-sync-visually-hidden">{entry.dayText}, </span>{entry.timeText}</span>

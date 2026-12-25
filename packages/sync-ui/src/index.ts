@@ -25,6 +25,7 @@ export * from './progress/reduced-motion';
 export * from './songs/song-filters';
 export * from './songs/song-list';
 export * from './songs/song-row';
+export * from './songs/song-version-text';
 export * from './songs/song-audio-source';
 export * from './songs/status-counter-tiles';
 export * from './songs/song-details-drawer';

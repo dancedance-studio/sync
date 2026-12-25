@@ -3,8 +3,11 @@ import {
   CLASH_PREFIX,
   FOLDER_LAYOUTS,
   findInstalledSong,
+  getOtherVersionsInGame,
   getSongFolderMoves,
+  getSongVersionWords,
   getTargetFolderPaths,
+  getVersionsInGame,
   isGeneratedSongActivityEvent,
   isSettledSongPlan,
   type ActivityEvent,
@@ -19,8 +22,9 @@ import {
   type SongSyncStatus,
   type LibrarySongDetails,
   type SyncPartyList,
+  type VersionsInGame,
 } from '@dancedance/sync-core';
-import type { ActivityEntryView, ActivityKind, DifficultyLevels, LayoutPreview, LayoutPreviewGroup, LayoutPreviewsByLayout, SongAudioSource, SongDetailsView, SongRowView, TrayStatus } from '../sync-ui-types';
+import type { ActivityEntryView, ActivityKind, DifficultyLevels, LayoutPreview, LayoutPreviewGroup, LayoutPreviewsByLayout, SongAudioSource, SongDetailsView, SongRemovalView, SongRowView, TrayStatus } from '../sync-ui-types';
 import { getGroupColorHex } from './group-colors';
 
 const PREVIEW_GROUP_COUNT = 3;
@@ -57,22 +61,25 @@ export interface SongViewInput {
   addonNamesBySourceId: ReadonlyMap<string, string>;
   /** The party lists the player syncs: they say why superstep hides a song that also left the library. */
   partyLists?: readonly SyncPartyList[] | null;
+  /** Rows and the question before removing say whose steps a song has. Leave it out for both as they were before versions. */
+  shouldNameMakers?: boolean;
 }
 
 export function buildSongRows(input: SongViewInput): SongRowView[] {
   const plansBySongId = new Map(input.songPlans.map((songPlan) => [songPlan.librarySongId, songPlan]));
+  const versionsInGame = input.shouldNameMakers === true ? getVersionsInGame(input.record) : null;
   return [
-    ...input.librarySongs.map((song) => buildSongRow({ input, song, status: plansBySongId.get(song.librarySongId)?.status ?? 'needs-audio' })),
+    ...input.librarySongs.map((song) => buildSongRow({ input, versionsInGame, song, status: plansBySongId.get(song.librarySongId)?.status ?? 'needs-audio' })),
     ...getSongsLeftInGame(input).map((song) => ({
       // Also while a removal that failed waits for the next sync, so the player can still change their mind.
-      ...buildSongRow({ input, song, status: 'removed-from-library' }),
+      ...buildSongRow({ input, versionsInGame, song, status: 'removed-from-library' }),
       note: getHiddenSongMessage({ partyLists: input.partyLists, librarySongId: song.librarySongId }),
       ...(plansBySongId.get(song.librarySongId)?.isKeptInGame === true ? { statusActions: [] } : {}),
     })),
   ];
 }
 
-function buildSongRow({ input, song, status }: { input: SongViewInput; song: LibrarySongDetails; status: SongSyncStatus }): SongRowView {
+function buildSongRow({ input, versionsInGame, song, status }: { input: SongViewInput; versionsInGame: VersionsInGame | null; song: LibrarySongDetails; status: SongSyncStatus }): SongRowView {
   return {
     librarySongId: song.librarySongId,
     title: song.title,
@@ -84,6 +91,7 @@ function buildSongRow({ input, song, status }: { input: SongViewInput; song: Lib
     audioSource: getAudioSource({ input, librarySongId: song.librarySongId }),
     addedAt: 0,
     note: getSongNote({ input, librarySongId: song.librarySongId }),
+    ...(versionsInGame ? { version: getSongVersionWords({ librarySongId: song.librarySongId, song, versionsInGame }) } : {}),
   };
 }
 
@@ -97,17 +105,31 @@ function getSongsLeftInGame({ librarySongs, songPlans, record }: SongViewInput):
   });
 }
 
-/** The record holds no title or artist, so the song goes by its folder's name and the rest is left empty. */
-function buildSongFromInstalledCopy({ librarySongId, folderPath, chartVersion }: InstalledSong): LibrarySongDetails {
-  return { librarySongId, slug: '', title: folderPath.at(-1) ?? 'A song', artist: '', album: null, genre: null, lengthSeconds: 0, levels: [], bpm: null, videoId: null, chartVersion, imageKinds: [], hasFingerprint: false };
+/** An older record holds no title or artist: the song then goes by its folder's name and the rest is left empty. */
+function buildSongFromInstalledCopy({ librarySongId, folderPath, chartVersion, known }: InstalledSong): LibrarySongDetails {
+  const versionFields = { ...(known?.songPageId === undefined ? {} : { songPageId: known.songPageId }), ...(known?.playerVersion ? { playerVersion: { ...known.playerVersion, ladderStatus: null } } : {}) };
+  return { ...versionFields, librarySongId, slug: '', title: known?.title ?? folderPath.at(-1) ?? 'A song', artist: known?.artist ?? '', album: null, genre: null, lengthSeconds: 0, levels: [...(known?.levels ?? [])], bpm: null, videoId: null, chartVersion, imageKinds: [], hasFingerprint: false };
 }
 
 export function buildSongDetailsById(input: SongViewInput): Record<string, SongDetailsView> {
   const rowsById = new Map(buildSongRows(input).map((row) => [row.librarySongId, row]));
+  const versionsInGame = input.shouldNameMakers === true ? getVersionsInGame(input.record) : null;
   return Object.fromEntries([...input.librarySongs, ...getSongsLeftInGame(input)].flatMap((song) => {
     const row = rowsById.get(song.librarySongId);
-    return row ? [[song.librarySongId, buildSongDetails({ input, song, row })]] : [];
+    return row ? [[song.librarySongId, { ...buildSongDetails({ input, song, row }), ...(versionsInGame ? { removal: buildSongRemoval({ song, row, versionsInGame }) } : {}) }]] : [];
   }));
+}
+
+/** superstep's own steps with no other version in the game need no row: there is nothing to mix the song up with. */
+function buildSongRemoval({ song, row, versionsInGame }: { song: LibrarySongDetails; row: SongRowView; versionsInGame: VersionsInGame }): SongRemovalView {
+  const otherVersions = getOtherVersionsInGame({ librarySongId: song.librarySongId, song, versionsInGame });
+  const [otherVersion] = otherVersions;
+  return {
+    otherVersionCount: otherVersions.length,
+    otherMakerName: otherVersion && otherVersions.length === 1 ? getSongVersionWords({ librarySongId: otherVersion.librarySongId, song: otherVersion.known, versionsInGame }).makerName : null,
+    isMakerKnown: song.playerVersion !== undefined || song.songPageId !== undefined,
+    shouldShowRow: otherVersions.length > 0 || (row.version?.makerName ?? null) !== null,
+  };
 }
 
 function buildSongDetails({ input, song, row }: { input: SongViewInput; song: LibrarySongDetails; row: SongRowView }): SongDetailsView {
@@ -170,13 +192,30 @@ function formatLength(seconds: number): string {
   return `${String(Math.floor(wholeSeconds / 60))}:${String(wholeSeconds % 60).padStart(2, '0')}`;
 }
 
-/** Newest first: a sync's events and the steps of making songs with generators. */
-export function buildActivityEntries({ events, librarySongs }: { events: readonly ActivityLogEvent[]; librarySongs: readonly LibrarySongDetails[] }): ActivityEntryView[] {
+/**
+ * Newest first: a sync's events and the steps of making songs with generators. With shouldNameMakers a line says the
+ * words that were saved with it; lines from before Sync saved them stay as they are.
+ */
+export function buildActivityEntries({ events, librarySongs, shouldNameMakers = false }: { events: readonly ActivityLogEvent[]; librarySongs: readonly LibrarySongDetails[]; shouldNameMakers?: boolean }): ActivityEntryView[] {
   const titlesById = new Map(librarySongs.map((song) => [song.librarySongId, song.title]));
   return [...events].reverse().map((event, index) => {
     const entryId = `${event.at}-${String(index)}`;
-    return isGeneratedSongActivityEvent(event) ? buildGeneratedSongEntry({ event, entryId }) : buildSyncEntry({ event, entryId, titlesById });
+    return isGeneratedSongActivityEvent(event) ? buildGeneratedSongEntry({ event, entryId }) : withSavedSong({ entry: buildSyncEntry({ event, entryId, titlesById }), event, isNamingMakers: shouldNameMakers });
   });
+}
+
+/** The second line already says the folder, so only a move, which is about folders, still names one in the first. */
+function withSavedSong({ entry, event, isNamingMakers }: { entry: ActivityEntryView; event: ActivityEvent; isNamingMakers: boolean }): ActivityEntryView {
+  if (!isNamingMakers || !event.song) return entry;
+  const { title, makerName, labelText } = event.song;
+  return { ...entry, highlightedText: title, version: { makerName, labelText }, textAfter: event.kind === 'moved' ? entry.textAfter : '' };
+}
+
+/** A line's sentence as plain text, for the support log: "Added Night Drive by @mika_steps · calm". */
+export function getActivityEntryText({ textBefore, highlightedText, version, textAfter }: ActivityEntryView): string {
+  const makerText = version?.makerName ? ` by ${version.makerName}` : '';
+  const labelText = version?.labelText ? ` · ${version.labelText}` : '';
+  return `${textBefore}${highlightedText}${makerText}${labelText}${textAfter}`;
 }
 
 function buildSyncEntry({ event, entryId, titlesById }: { event: ActivityEvent; entryId: string; titlesById: ReadonlyMap<string, string> }): ActivityEntryView {

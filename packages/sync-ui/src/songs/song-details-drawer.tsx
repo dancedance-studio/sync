@@ -4,7 +4,8 @@ import { joinClassNames } from '../shared/class-names';
 import { CoverArt } from '../shared/cover-art';
 import { DifficultyPanels } from '../shared/difficulty-levels';
 import { StatusChip } from '../status/status-chip';
-import type { AudioMatchView, SongAction, SongDetailsView } from '../sync-ui-types';
+import type { AudioMatchView, SongAction, SongDetailsView, SongRemovalView } from '../sync-ui-types';
+import { RemoveSongQuestion } from './remove-song-question';
 import { SongAudioSourceLabel } from './song-audio-source';
 import type { SongActionRequest } from './song-row';
 
@@ -106,6 +107,8 @@ function InYourGameSection({ details, onAction }: { details: SongDetailsView; on
 
 function RemoveSection({ details, onAction }: { details: SongDetailsView; onAction: (action: SongAction) => void }): ReactElement {
   const [isConfirming, setIsConfirming] = useState(false);
+  // Counted when the question opens, so its words don't change while the player reads them.
+  const [removal, setRemoval] = useState<SongRemovalView | undefined>(undefined);
   const confirmRef = useRef<HTMLDivElement>(null);
   useEffect(() => { if (isConfirming) confirmRef.current?.querySelector('button')?.focus(); }, [isConfirming]);
   useEffect(() => { setIsConfirming(false); }, [details.song.librarySongId]);
@@ -115,15 +118,14 @@ function RemoveSection({ details, onAction }: { details: SongDetailsView; onActi
       {!isConfirming && (
         <>
           <span className="sv-sync-text">Removes only this song&apos;s folder from your game. Your audio file stays where it is.</span>
-          <button className="sv-sync-button sv-sync-button--danger sv-sync-button--small sv-sync-align-start" type="button" disabled={details.gameFolderPath === null} onClick={() => { setIsConfirming(true); }}>
+          <button className="sv-sync-button sv-sync-button--danger sv-sync-button--small sv-sync-align-start" type="button" disabled={details.gameFolderPath === null} onClick={() => { setRemoval(details.removal); setIsConfirming(true); }}>
             <Icon name="trash" size={14} />Remove from my game
           </button>
         </>
       )}
       {isConfirming && (
-        <div ref={confirmRef} className="sv-sync-confirm" role="alertdialog" aria-labelledby="sv-sync-remove-question" aria-describedby="sv-sync-remove-explanation">
-          <b id="sv-sync-remove-question">Remove {details.song.title} from your game?</b>
-          <span id="sv-sync-remove-explanation">Deletes only <span className="sv-sync-mono">{details.gameFolderPath}</span>. Your audio and other songs stay.</span>
+        <div ref={confirmRef} className="sv-sync-confirm" role="alertdialog" aria-labelledby="sv-sync-remove-question" aria-describedby="sv-sync-remove-song sv-sync-remove-explanation">
+          <RemoveSongQuestion details={details} removal={removal} titleId="sv-sync-remove-question" rowId="sv-sync-remove-song" explanationId="sv-sync-remove-explanation" />
           <div className="sv-sync-row">
             <button className="sv-sync-button sv-sync-button--danger sv-sync-button--small" type="button" onClick={() => { setIsConfirming(false); onAction('remove-from-game'); }}>Remove</button>
             <button className="sv-sync-button sv-sync-button--ghost sv-sync-button--small" type="button" onClick={() => { setIsConfirming(false); }}>Cancel</button>
