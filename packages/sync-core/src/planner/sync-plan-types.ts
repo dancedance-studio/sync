@@ -67,7 +67,10 @@ export interface PartyFolderPlan {
 
 /** What the player chose on a song's row; nothing chosen means the safe default. */
 export interface PlayerChoices {
-  /** For "You edited this": replace their edits with superstep's steps. Default: keep theirs. */
+  /**
+   * For "You edited this": replace their edits with superstep's steps. Default: keep theirs. It counts only for the
+   * layout's copy, and only while that copy is edited.
+   */
   replaceEditedSongIds: ReadonlySet<string>;
   /** For "Removed from library": remove it from the game. Default: keep it. */
   removeFromGameSongIds: ReadonlySet<string>;

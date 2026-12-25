@@ -13,6 +13,7 @@ export * from './layout/party-folder-names';
 export * from './ownership/party-folders';
 export type * from './planner/sync-plan-types';
 export * from './planner/sync-planner';
+export * from './planner/open-choices';
 export type * from './audio-matching/audio-decoder';
 export * from './audio-matching/onset-envelope';
 export * from './audio-matching/realign-offset';

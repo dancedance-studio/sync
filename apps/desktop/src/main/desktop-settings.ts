@@ -2,10 +2,12 @@ import { FOLDER_LAYOUTS, isOnThisComputer, loadSavedAddon, loadSavedGenerator, t
 
 export const DEFAULT_SITE_URL = 'https://superstep.gg';
 const MAX_ACTIVITY_EVENTS = 300;
+/** 2: a choice on a song's row is dropped once it is done. Settings from before may hold choices done long ago. */
+const SETTINGS_VERSION = 2;
 
 /** Everything the app remembers between runs, except the device token (kept encrypted on its own). */
 export interface DesktopSettings {
-  version: 1;
+  version: typeof SETTINGS_VERSION;
   game: { gameName: string; songsFolderPath: string } | null;
   musicFolders: string[];
   layout: FolderLayout;
@@ -40,7 +42,7 @@ export interface DesktopSettings {
 
 export function buildDefaultSettings(): DesktopSettings {
   return {
-    version: 1,
+    version: SETTINGS_VERSION,
     game: null,
     musicFolders: [],
     layout: 'one-group',
@@ -69,6 +71,8 @@ export function parseSettings(value: unknown): DesktopSettings {
   const defaults = buildDefaultSettings();
   if (typeof value !== 'object' || value === null) return defaults;
   const saved = value as Record<string, unknown>;
+  // Old choices to replace or remove a copy can't be told from done ones, so they go and the song's row asks again.
+  const hasCurrentChoices = typeof saved.version === 'number' && saved.version >= SETTINGS_VERSION;
   return {
     ...defaults,
     game: isSavedGame(saved.game) ? saved.game : null,
@@ -87,8 +91,8 @@ export function parseSettings(value: unknown): DesktopSettings {
     dancedanceMusicUploadConsentedAt: typeof saved.dancedanceMusicUploadConsentedAt === 'string' ? saved.dancedanceMusicUploadConsentedAt : null,
     // A start command runs a program, so only one for an address on this computer is ever kept.
     startCommandsByBaseUrl: Object.fromEntries(Object.entries(getStringsByKey(saved.startCommandsByBaseUrl)).filter(([baseUrl]) => isOnThisComputer(baseUrl))),
-    replaceEditedSongIds: getStrings(saved.replaceEditedSongIds),
-    removeFromGameSongIds: getStrings(saved.removeFromGameSongIds),
+    replaceEditedSongIds: hasCurrentChoices ? getStrings(saved.replaceEditedSongIds) : [],
+    removeFromGameSongIds: hasCurrentChoices ? getStrings(saved.removeFromGameSongIds) : [],
     updateSongIds: getStrings(saved.updateSongIds),
     activity: Array.isArray(saved.activity) ? (saved.activity as ActivityLogEvent[]).slice(-MAX_ACTIVITY_EVENTS) : [],
     lastSyncAt: typeof saved.lastSyncAt === 'string' ? saved.lastSyncAt : null,

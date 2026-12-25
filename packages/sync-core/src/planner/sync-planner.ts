@@ -64,7 +64,8 @@ function planLibrarySong({ song, check, target, input }: { song: LibrarySong; ch
     const forgetActions = check ? [buildForgetAction(check)] : [];
     return planNewSong({ song, target, match: input.audioMatchesBySongId.get(song.librarySongId), forgetActions });
   }
-  const isReplacingEdits = input.choices.replaceEditedSongIds.has(song.librarySongId);
+  // Only a copy that is edited now: once the edits are replaced the song is synced, and later edits are asked about again.
+  const isReplacingEdits = check.state === 'edited' && input.choices.replaceEditedSongIds.has(song.librarySongId);
   if (check.state === 'edited' && !isReplacingEdits) return planEditedSong({ song, check, target });
   return planInstalledSong({ song, check, target, isUpdateWanted: isReplacingEdits || input.shouldUpdateAutomatically || input.choices.updateSongIds.has(song.librarySongId), isReplacingEdits });
 }
@@ -118,7 +119,10 @@ function buildPartyFolderPlans({ input, partyLists, partyFolderNamesById }: { in
 }
 
 /** Copies of the list's ready songs, planned like layout songs but all in the list's own folder. */
-function planSyncedPartyFolder({ partyList, groupName, checks, input }: { partyList: PartyListToSync; groupName: string; checks: readonly InstalledSongCheck[]; input: SyncPlanInput }): PartyFolderPlan {
+function planSyncedPartyFolder(options: { partyList: PartyListToSync; groupName: string; checks: readonly InstalledSongCheck[]; input: SyncPlanInput }): PartyFolderPlan {
+  const { partyList, groupName, checks } = options;
+  // "Use library version" is pressed on the row of the layout's copy. Nobody was asked about edits in this one, so they stay.
+  const input: SyncPlanInput = { ...options.input, choices: { ...options.input.choices, replaceEditedSongIds: new Set() } };
   const songs = getSongsOnce(partyList.songs);
   const targetPathsBySongId = getSongFolderPaths({
     songs,

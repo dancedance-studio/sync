@@ -9,6 +9,7 @@ import {
   findSameLibrarySong,
   getAddonBaseUrl,
   getGeneratedSongs,
+  getOpenChoices,
   getPlayerGroupNames,
   LOCAL_BRIDGE_HOST,
   LOCAL_BRIDGE_PORTS,
@@ -33,6 +34,7 @@ import {
   type LinkSongSource,
   type MusicIndex,
   type PairedBrowserStore,
+  type PlayerChoices,
   type SavedGeneratorJob,
   type SyncOutcome,
   type SyncPorts,
@@ -866,7 +868,7 @@ export class SyncController implements Omit<DesktopSyncBridge, 'onState'> {
     return {
       layout: this.settings.layout,
       shouldUpdateAutomatically: this.settings.shouldUpdateAutomatically,
-      choices: { replaceEditedSongIds: new Set(this.settings.replaceEditedSongIds), removeFromGameSongIds: new Set(this.settings.removeFromGameSongIds), updateSongIds: new Set(this.settings.updateSongIds) },
+      choices: buildPlayerChoices(this.settings),
       pickedSourceIdsBySongId,
       musicIndex: this.musicIndex,
       addons: this.settings.addons,
@@ -983,12 +985,14 @@ function withSongChoice({ settings, librarySongId, action }: { settings: Desktop
   return settings;
 }
 
-/** Once a song is synced again (or gone), its one-off choices are done, so they never repeat by surprise. */
+function buildPlayerChoices(settings: DesktopSettings): PlayerChoices {
+  return { replaceEditedSongIds: new Set(settings.replaceEditedSongIds), removeFromGameSongIds: new Set(settings.removeFromGameSongIds), updateSongIds: new Set(settings.updateSongIds) };
+}
+
+/** Once a sync has acted on a choice it is done, so it never repeats by surprise. */
 function withSettledChoices({ settings, outcome }: { settings: DesktopSettings; outcome: SyncOutcome }): DesktopSettings {
-  const settledIds = new Set(outcome.finalPlan.songPlans.filter((songPlan) => songPlan.status === 'synced').map((songPlan) => songPlan.librarySongId));
-  const remainingIds = new Set(outcome.finalPlan.songPlans.map((songPlan) => songPlan.librarySongId));
-  const isOpen = (id: string) => remainingIds.has(id) && !settledIds.has(id);
-  return { ...settings, updateSongIds: settings.updateSongIds.filter(isOpen), replaceEditedSongIds: settings.replaceEditedSongIds.filter(isOpen), removeFromGameSongIds: settings.removeFromGameSongIds.filter(isOpen) };
+  const openChoices = getOpenChoices({ choices: buildPlayerChoices(settings), finalPlan: outcome.finalPlan });
+  return { ...settings, updateSongIds: [...openChoices.updateSongIds], replaceEditedSongIds: [...openChoices.replaceEditedSongIds], removeFromGameSongIds: [...openChoices.removeFromGameSongIds] };
 }
 
 function delay(milliseconds: number): Promise<void> {
