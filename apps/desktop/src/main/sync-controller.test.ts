@@ -160,6 +160,26 @@ describe('a song that left the library', () => {
     expect((await controller.getState()).trayStatus).toBe('needs-attention');
   });
 
+  it('is told apart by its id from another version with the same title: only the chosen one is removed', async () => {
+    const otherSong: InstalledSong = { ...INSTALLED_SONG, librarySongId: 'song_night_other', installId: 'install-2', folderPath: ['Electronic', 'Night Drive'] };
+    const otherFolder = path.join(workFolder, 'Songs', 'Electronic', 'Night Drive');
+    await mkdir(otherFolder, { recursive: true });
+    await writeFile(path.join(otherFolder, 'Night Drive.ssc'), LIBRARY_STEPS, 'utf8');
+    await writeFile(path.join(otherFolder, SONG_FOLDER_MARKER_FILE_NAME), buildSongFolderMarkerText(otherSong), 'utf8');
+    await writeDataFile({ fileName: 'installed-songs.json', value: { version: 1, installedSongs: [INSTALLED_SONG, otherSong], ownedGroupNames: ['superstep', 'Electronic'] } });
+    librarySongs = [];
+    const controller = await startController();
+    await controller.syncNow();
+    const { songs, songDetailsById } = await controller.getState();
+    expect(songs.map((song) => song.title)).toEqual(['Night Drive', 'Night Drive']);
+    const chosenSong = songs.find((song) => songDetailsById[song.librarySongId]?.gameFolderPath === 'Songs/Electronic/Night Drive');
+
+    await controller.runSongAction({ librarySongId: chosenSong?.librarySongId ?? '', action: 'remove-from-game' });
+    await expect(readFile(path.join(otherFolder, 'Night Drive.ssc'), 'utf8')).rejects.toThrow('ENOENT');
+    expect(await readSteps()).toBe(LIBRARY_STEPS);
+    expect((await controller.getState()).songs).toMatchObject([{ librarySongId: SONG_ID, status: 'removed-from-library' }]);
+  });
+
   it('can still be removed after "Keep"', async () => {
     librarySongs = [];
     const controller = await startController();
