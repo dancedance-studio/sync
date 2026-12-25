@@ -2,6 +2,7 @@ import { isGeneratedSongActivityEvent, type ActivityLogEvent } from '../generato
 import type { KnownSong } from './known-song';
 import { WITHHELD_VERSION } from './player-version';
 import { getSongVersionWords } from './version-words';
+import type { VersionWithdrawal } from './version-withdrawal';
 import type { VersionsInGame } from './versions-in-game';
 
 /** The song as an Activity line names it, saved when it happened so that the line never changes. */
@@ -22,12 +23,14 @@ export function buildActivitySongOrNull({ librarySongId, song, folderName, versi
 }
 
 /**
- * The one change to a saved line: a version the team removed loses its maker and label there too. Lines that named
- * nobody stay as they are.
+ * The one change to a saved line: a version the team removed for good loses its maker and label there too, and so does
+ * one that may be removed. A hidden version can come back, so its lines stay, as do lines that named nobody.
  */
-export function withRemovedVersionsForgotten({ events, removedSongIds }: { events: readonly ActivityLogEvent[]; removedSongIds: ReadonlySet<string> }): ActivityLogEvent[] {
+export function withRemovedVersionsForgotten({ events, withdrawalsBySongId }: { events: readonly ActivityLogEvent[]; withdrawalsBySongId: ReadonlyMap<string, VersionWithdrawal> }): ActivityLogEvent[] {
   return events.map((event) => {
-    if (isGeneratedSongActivityEvent(event) || !event.song || event.song.makerName === null || !removedSongIds.has(event.librarySongId)) return event;
+    if (isGeneratedSongActivityEvent(event) || !event.song || event.song.makerName === null) return event;
+    const withdrawal = withdrawalsBySongId.get(event.librarySongId);
+    if (withdrawal === undefined || withdrawal === 'hidden') return event;
     return { ...event, song: { ...event.song, makerName: WITHHELD_VERSION.maker.name, labelText: null } };
   });
 }

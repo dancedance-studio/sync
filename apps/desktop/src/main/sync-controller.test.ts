@@ -21,13 +21,13 @@ const INSTALLED_SONG: InstalledSong = { librarySongId: SONG_ID, chartVersion: 'v
 let workFolder: string;
 let copiedText = '';
 let librarySongs: unknown[];
-/** null: a site from before the list of removed versions. */
-let removedSongIds: string[] | null;
+/** The versions the team hid or removed; null: a site from before that list. */
+let withdrawnSongIds: { songIds: string[]; removedForGoodSongIds?: string[] } | null;
 
 beforeEach(async () => {
   workFolder = await mkdtemp(path.join(os.tmpdir(), 'dancedance-controller-'));
   librarySongs = [LIBRARY_SONG];
-  removedSongIds = null;
+  withdrawnSongIds = null;
   vi.stubGlobal('fetch', (url: string) => Promise.resolve(answerLikeTheSite(new URL(url).pathname)));
   const record: InstalledSongsRecord = { version: 1, installedSongs: [INSTALLED_SONG], ownedGroupNames: ['superstep'] };
   await writeSongFile({ fileName: 'Night Drive.ssc', text: LIBRARY_STEPS });
@@ -43,7 +43,7 @@ afterEach(async () => {
 
 function answerLikeTheSite(pathname: string): Response {
   if (pathname === '/api/sync/library') return Response.json(librarySongs);
-  if (pathname === '/api/sync/library/removed' && removedSongIds) return Response.json({ songIds: removedSongIds });
+  if (pathname === '/api/sync/library/removed' && withdrawnSongIds) return Response.json(withdrawnSongIds);
   if (pathname === `/api/sync/songs/${SONG_ID}/ssc`) return new Response(LIBRARY_STEPS);
   return Response.json({ error: 'Not found.' }, { status: 404 });
 }
@@ -234,13 +234,29 @@ describe('a player’s version of a song', () => {
     const controller = await startController();
     await controller.syncNow();
     librarySongs = [];
-    removedSongIds = [SONG_ID];
+    withdrawnSongIds = { songIds: [SONG_ID], removedForGoodSongIds: [SONG_ID] };
     await controller.syncNow();
     const state = await controller.getState();
     expect(state.songs).toMatchObject([{ title: 'Night Drive', version: { makerName: 'another player', labelText: null, ladderStatus: null } }]);
     expect(state.activity[0]).toMatchObject({ highlightedText: 'Night Drive', version: { makerName: 'another player', labelText: null } });
     const savedFiles = await Promise.all((await readdir(path.join(workFolder, 'data'))).map((fileName) => readFile(path.join(workFolder, 'data', fileName), 'utf8')));
     expect(`${JSON.stringify(state)}${savedFiles.join('')}`).not.toMatch(/mika_steps|calm/);
+  });
+
+  it('forgets the name of a hidden version in the row, keeps its Activity lines, and gets everything back', async () => {
+    librarySongs = [PLAYERS_SONG];
+    const controller = await startController();
+    await controller.syncNow();
+    librarySongs = [];
+    withdrawnSongIds = { songIds: [SONG_ID], removedForGoodSongIds: [] };
+    await controller.syncNow();
+    const hidden = await controller.getState();
+    expect(hidden.songs).toMatchObject([{ version: { makerName: 'another player', labelText: null }, removal: { withdrawal: 'hidden' } }]);
+    expect(hidden.activity[0]).toMatchObject({ version: { makerName: '@mika_steps', labelText: 'calm' } });
+    librarySongs = [PLAYERS_SONG];
+    withdrawnSongIds = { songIds: [], removedForGoodSongIds: [] };
+    await controller.syncNow();
+    expect((await controller.getState()).songs).toMatchObject([{ status: 'synced', version: { makerName: '@mika_steps', labelText: 'calm', ladderStatus: 'pending' }, removal: { withdrawal: null } }]);
   });
 
   it('copies lines from before versions to the support log as they always were', async () => {

@@ -6,6 +6,7 @@ export * from './ownership/song-folder-marker';
 export * from './ownership/chart-hash';
 export * from './ownership/installed-song-check';
 export * from './song-versions/player-version';
+export * from './song-versions/version-withdrawal';
 export * from './song-versions/known-song';
 export * from './song-versions/versions-in-game';
 export * from './song-versions/version-words';

@@ -762,7 +762,7 @@ export class SyncController implements Omit<DesktopSyncBridge, 'onState'> {
     const songPlans = outcome.finalPlan.songPlans;
     this.finishedSync = { syncedCount: songPlans.filter((songPlan) => songPlan.status === 'synced').length, needsYouCount: songPlans.filter((songPlan) => !isSettledSongPlan(songPlan)).length };
     const settings = withActivity({ settings: { ...this.settings, lastSyncAt: new Date().toISOString() }, events: outcome.events });
-    const activity = withRemovedVersionsForgotten({ events: settings.activity, removedSongIds: outcome.removedSongIds ?? new Set() });
+    const activity = withRemovedVersionsForgotten({ events: settings.activity, withdrawalsBySongId: outcome.withdrawalsBySongId ?? new Map() });
     await this.saveSettings(withSettledChoices({ settings: { ...settings, activity }, outcome }));
     await this.reportSeen(outcome);
     await this.reportComputerSongs();
@@ -865,7 +865,7 @@ export class SyncController implements Omit<DesktopSyncBridge, 'onState'> {
       fetchLibrary: async () => (await client.fetchLibrary()).filter((song) => !replacedLibrarySongIds.has(song.librarySongId)),
       // Party copies stay even for a song the player replaced with their own: the list is shared with other players.
       fetchPartyLists: () => client.fetchPartyLists(),
-      fetchRemovedSongIds: () => client.fetchRemovedSongIds(),
+      fetchWithdrawnSongIds: () => client.fetchWithdrawnSongIds(),
       fetchFingerprint: (librarySongId) => client.fetchFingerprint(librarySongId),
       fetchSongFiles: (request) => client.fetchSongFiles(request),
     };
