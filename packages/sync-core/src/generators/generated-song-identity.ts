@@ -1,3 +1,4 @@
+import type { PlayerVersion } from '../song-versions/player-version';
 import type { GeneratorSongFacts } from './generator-protocol';
 
 /** What Sync needs to know about a library song to notice that a generated song is the same song. */
@@ -6,6 +7,8 @@ export interface LibrarySongIdentity {
   title: string;
   artist: string;
   videoId: string | null;
+  /** Set for a version whose steps a player made; leaving it out counts the song as superstep's own. */
+  playerVersion?: PlayerVersion;
 }
 
 /**
@@ -17,14 +20,18 @@ export function getGeneratedSongKey(song: Pick<GeneratorSongFacts, 'title' | 'ar
   return `song:${getTitleAndArtistKey(song)}`;
 }
 
-/** The library song that is the same song as this generated one: the same video (videoId), or the same title and artist. */
+/**
+ * The library song that is the same song as this generated one: the same video (videoId), or the same title and artist.
+ * A library can hold several versions of it; superstep's own counts before a player's.
+ */
 export function findSameLibrarySong({ song, librarySongs }: { song: Pick<GeneratorSongFacts, 'title' | 'artist' | 'videoId'>; librarySongs: readonly LibrarySongIdentity[] }): LibrarySongIdentity | null {
   const titleAndArtistKey = getTitleAndArtistKey(song);
-  const sameVideoSong = song.videoId ? librarySongs.find((librarySong) => librarySong.videoId === song.videoId) : undefined;
-  return sameVideoSong ?? librarySongs.find((librarySong) => getTitleAndArtistKey(librarySong) === titleAndArtistKey) ?? null;
+  const sameVideoSongs = song.videoId ? librarySongs.filter((librarySong) => librarySong.videoId === song.videoId) : [];
+  const sameSongs = [...sameVideoSongs, ...librarySongs.filter((librarySong) => getTitleAndArtistKey(librarySong) === titleAndArtistKey)];
+  return sameSongs.find((librarySong) => !librarySong.playerVersion) ?? sameSongs[0] ?? null;
 }
 
-function getTitleAndArtistKey(song: { title: string; artist: string }): string {
+export function getTitleAndArtistKey(song: { title: string; artist: string }): string {
   return `${getComparableText(song.title)}\n${getComparableText(song.artist)}`;
 }
 
