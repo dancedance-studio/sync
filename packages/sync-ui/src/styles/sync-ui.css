@@ -428,9 +428,10 @@
 /* Its buttons still work, so they keep their colour. */
 .sv-sync-song-row--gone.sv-sync-song-row--versions > .sv-sync-cover { filter: grayscale(1); opacity: .4; }
 .sv-sync-song-row--gone.sv-sync-song-row--versions .sv-sync-level { border-color: #56617f; color: var(--sv-sync-text-subtle); }
-.sv-sync-song-row--gone.sv-sync-song-row--versions :is(.sv-sync-song-title, .sv-sync-song-by, .sv-sync-song-maker-name, .sv-sync-song-tag, .sv-sync-source) { color: var(--sv-sync-text-subtle); }
+.sv-sync-song-row--gone.sv-sync-song-row--versions :is(.sv-sync-song-title, .sv-sync-song-by, .sv-sync-song-maker-name, .sv-sync-song-tag, .sv-sync-source):not(.sv-sync-confirm *) { color: var(--sv-sync-text-subtle); }
 .sv-sync-level { display: inline-grid; place-items: center; width: 28px; height: 24px; border-radius: 6px; border: 1.5px solid var(--sv-sync-difficulty); background: #0d0f17; color: #fff; font: italic 800 12px/1 var(--sv-sync-font-display); font-variant-numeric: tabular-nums; }
 .sv-sync-level--missing { border: 1.5px dashed var(--sv-sync-border-strong); color: #7a85a6; background: transparent; }
+.sv-sync-song-row > .sv-sync-confirm { grid-column: 1 / -1; }
 .sv-sync-song-status { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-width: 0; }
 .sv-sync-status-actions { display: flex; flex-wrap: wrap; gap: 4px 10px; }
 .sv-sync-song-step { display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; color: #9fdcff; font-weight: 600; }
@@ -495,6 +496,8 @@
 .sv-sync-danger-zone h3 { color: #ff8a8a; }
 .sv-sync-confirm { display: flex; flex-direction: column; gap: 10px; padding: 12px; border-radius: 10px; background: #1d1013; border: 1px solid #6a2a32; font-size: 13px; color: #ffd6d6; line-height: 1.5; }
 .sv-sync-confirm b { color: #fff; }
+.sv-sync-confirm p { margin: 0; }
+.sv-sync-confirm .sv-sync-mono { overflow-wrap: anywhere; }
 .sv-sync-confirm-song { display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 14px; align-items: center; padding: 10px 12px; border: 1px solid #2c3550; border-radius: 12px; background: var(--sv-sync-field-background); }
 .sv-sync-confirm-song .sv-sync-song-title { display: block; cursor: default; text-decoration: none; color: #fff; }
 

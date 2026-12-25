@@ -1,4 +1,4 @@
-import type { FolderLayout, GeneratorDifficulty, SongSourceInput, SongSyncStatus, SongVersionWords, LibrarySongChoice } from '@dancedance/sync-core';
+import type { FolderLayout, GeneratorDifficulty, SongSourceInput, SongSyncStatus, SongVersionWords, LibrarySongChoice, VersionWithdrawal } from '@dancedance/sync-core';
 
 /** The website shows browser permission prompts; the desktop app has a tray and background sync. */
 export type SyncPlatform = 'website' | 'desktop';
@@ -43,10 +43,17 @@ export interface SongRowView {
    * row as it was before versions.
    */
   version?: SongVersionWords;
+  /**
+   * For the question before removing the song, which "Remove from game" on the row then asks too. Leave it out for the
+   * question as it was before versions, and a row that removes at once.
+   */
+  removal?: SongRemovalView;
 }
 
 /** What the question before removing a song says about the song's other versions in the game. */
 export interface SongRemovalView {
+  /** The song's folder in the game: "Songs/superstep/Night Drive". */
+  gameFolderPath: string;
   otherVersionCount: number;
   /** Who made the one other version that stays, ready to stand after "by "; null for none, several, or an unknown maker. */
   otherMakerName: string | null;
@@ -54,6 +61,8 @@ export interface SongRemovalView {
   isMakerKnown: boolean;
   /** Whether the question shows the song's row again, so the player sees which version it is. */
   shouldShowRow: boolean;
+  /** Why the version can't be downloaded again, when the team hid or removed it. */
+  withdrawal: VersionWithdrawal | null;
 }
 
 export type AudioEditMatch = 'same' | 'different' | 'unknown';
@@ -79,8 +88,6 @@ export interface SongDetailsView {
   chartVersionText: string;
   /** What the newer chart does better, when the status is "Update available". */
   updateNote: string | null;
-  /** For the question before removing the song; leave it out for the question as it was before versions. */
-  removal?: SongRemovalView;
 }
 
 export interface ConnectedGameView {

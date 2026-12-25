@@ -91,8 +91,34 @@ function buildSongRow({ input, versionsInGame, song, status }: { input: SongView
     audioSource: getAudioSource({ input, librarySongId: song.librarySongId }),
     addedAt: 0,
     note: getSongNote({ input, librarySongId: song.librarySongId }),
-    ...(versionsInGame ? { version: getSongVersionWords({ librarySongId: song.librarySongId, song, versionsInGame }) } : {}),
+    ...(versionsInGame ? buildVersionViews({ input, versionsInGame, song }) : {}),
   };
+}
+
+/** Only a song that is in the game can be removed from it. */
+function buildVersionViews({ input, versionsInGame, song }: { input: SongViewInput; versionsInGame: VersionsInGame; song: LibrarySongDetails }): Pick<SongRowView, 'version' | 'removal'> {
+  const version = getSongVersionWords({ librarySongId: song.librarySongId, song, versionsInGame });
+  const installedSong = findInstalledSong({ record: input.record, librarySongId: song.librarySongId });
+  return installedSong ? { version, removal: buildSongRemoval({ song, installedSong, versionsInGame }) } : { version };
+}
+
+/** superstep's own steps with no other version in the game need no row: there is nothing to mix the song up with. */
+function buildSongRemoval({ song, installedSong, versionsInGame }: { song: LibrarySongDetails; installedSong: InstalledSong; versionsInGame: VersionsInGame }): SongRemovalView {
+  const otherVersions = getOtherVersionsInGame({ librarySongId: song.librarySongId, song, versionsInGame });
+  const [otherVersion] = otherVersions;
+  const isBySuperstep = song.playerVersion === undefined && song.songPageId !== undefined;
+  return {
+    gameFolderPath: getGameFolderPath(installedSong),
+    otherVersionCount: otherVersions.length,
+    otherMakerName: otherVersion && otherVersions.length === 1 ? getSongVersionWords({ librarySongId: otherVersion.librarySongId, song: otherVersion.known, versionsInGame }).makerName : null,
+    isMakerKnown: song.playerVersion !== undefined || isBySuperstep,
+    shouldShowRow: otherVersions.length > 0 || !isBySuperstep,
+    withdrawal: installedSong.known?.withdrawal ?? null,
+  };
+}
+
+function getGameFolderPath({ folderPath }: InstalledSong): string {
+  return ['Songs', ...folderPath].join('/');
 }
 
 /** Songs that left the library while their copy is still in the game: the sync has a plan for them, the site sends nothing. */
@@ -113,23 +139,10 @@ function buildSongFromInstalledCopy({ librarySongId, folderPath, chartVersion, k
 
 export function buildSongDetailsById(input: SongViewInput): Record<string, SongDetailsView> {
   const rowsById = new Map(buildSongRows(input).map((row) => [row.librarySongId, row]));
-  const versionsInGame = input.shouldNameMakers === true ? getVersionsInGame(input.record) : null;
   return Object.fromEntries([...input.librarySongs, ...getSongsLeftInGame(input)].flatMap((song) => {
     const row = rowsById.get(song.librarySongId);
-    return row ? [[song.librarySongId, { ...buildSongDetails({ input, song, row }), ...(versionsInGame ? { removal: buildSongRemoval({ song, row, versionsInGame }) } : {}) }]] : [];
+    return row ? [[song.librarySongId, buildSongDetails({ input, song, row })]] : [];
   }));
-}
-
-/** superstep's own steps with no other version in the game need no row: there is nothing to mix the song up with. */
-function buildSongRemoval({ song, row, versionsInGame }: { song: LibrarySongDetails; row: SongRowView; versionsInGame: VersionsInGame }): SongRemovalView {
-  const otherVersions = getOtherVersionsInGame({ librarySongId: song.librarySongId, song, versionsInGame });
-  const [otherVersion] = otherVersions;
-  return {
-    otherVersionCount: otherVersions.length,
-    otherMakerName: otherVersion && otherVersions.length === 1 ? getSongVersionWords({ librarySongId: otherVersion.librarySongId, song: otherVersion.known, versionsInGame }).makerName : null,
-    isMakerKnown: song.playerVersion !== undefined || song.songPageId !== undefined,
-    shouldShowRow: otherVersions.length > 0 || (row.version?.makerName ?? null) !== null,
-  };
 }
 
 function buildSongDetails({ input, song, row }: { input: SongViewInput; song: LibrarySongDetails; row: SongRowView }): SongDetailsView {
@@ -148,7 +161,7 @@ function buildSongDetails({ input, song, row }: { input: SongViewInput; song: Li
       timingText: shiftSeconds === null ? 'Not lined up yet.' : describeShift(shiftSeconds),
       confidence: installedSong || match?.kind === 'matched' ? 9 : 0,
     },
-    gameFolderPath: installedSong ? ['Songs', ...installedSong.folderPath].join('/') : null,
+    gameFolderPath: installedSong ? getGameFolderPath(installedSong) : null,
     chartVersionText: installedSong ? `Version ${installedSong.chartVersion}` : `Version ${song.chartVersion}`,
     updateNote: row.status === 'update-available' ? 'The library has newer steps for this song.' : null,
   };

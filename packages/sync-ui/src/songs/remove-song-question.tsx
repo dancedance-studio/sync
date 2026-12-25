@@ -1,52 +1,79 @@
-import type { ReactElement } from 'react';
+import { useEffect, useId, useRef, type KeyboardEvent, type ReactElement } from 'react';
 import { CoverArt } from '../shared/cover-art';
-import type { SongDetailsView, SongRemovalView } from '../sync-ui-types';
+import type { SongRemovalView, SongRowView } from '../sync-ui-types';
 import { getSongRowTexts, SongVersionLines } from './song-version-text';
 
 const REMOVAL_LIMITS_TEXT = 'Only its folder in the game goes. Your own music file stays.';
+const REASON_TEXTS: Readonly<Record<NonNullable<SongRemovalView['withdrawal']>, string | null>> = {
+  'removed-for-good': 'It’s off the site for good, so you can’t download it again.',
+  'hidden': 'The team is looking at it, so you can’t download it right now.',
+  'unknown': null,
+};
 
 export interface RemoveSongQuestionProps {
-  details: SongDetailsView;
+  song: SongRowView;
+  gameFolderPath: string | null;
   /** How it was when the question opened; missing from platforms that don't tell versions apart. */
   removal: SongRemovalView | undefined;
-  titleId: string;
-  rowId: string;
-  explanationId: string;
+  onRemove: () => void;
+  onCancel: () => void;
 }
 
-/** Asks before a song is removed, and says which version it is and what stays in the game. */
-export function RemoveSongQuestion({ details, removal, titleId, rowId, explanationId }: RemoveSongQuestionProps): ReactElement {
-  const { song } = details;
-  if (!removal) {
-    return (
-      <>
-        <b id={titleId}>Remove {song.title} from your game?</b>
-        <DeletedFolderText id={explanationId} folderPath={details.gameFolderPath} />
-      </>
-    );
-  }
-  const hasOtherVersions = removal.otherVersionCount > 0;
+/** Asks before a song is removed, and says which version it is and what stays in the game. It takes the focus. */
+export function RemoveSongQuestion({ song, gameFolderPath, removal, onRemove, onCancel }: RemoveSongQuestionProps): ReactElement {
+  const questionId = useId();
+  const removeButtonRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => { removeButtonRef.current?.focus(); }, []);
+  const handleKeyDown = (event: KeyboardEvent<HTMLElement>): void => {
+    if (event.key !== 'Escape') return;
+    event.stopPropagation();
+    onCancel();
+  };
+  const [titleId, rowId, explanationId] = [`${questionId}-title`, `${questionId}-row`, `${questionId}-explanation`];
   return (
-    <>
-      <b id={titleId}>{hasOtherVersions ? 'Remove this version of' : 'Remove'} “<bdi>{song.title}</bdi>”{hasOtherVersions ? '?' : ' from your game?'}</b>
-      {removal.shouldShowRow && (
-        <div id={rowId} className="sv-sync-confirm-song" role="group" aria-label={getSongRowTexts(song).join(', ')}>
-          <CoverArt coverArtUrl={song.coverArtUrl} />
-          <div className="sv-sync-song-title-block sv-sync-song-title-block--versions">
-            <bdi className="sv-sync-song-title">{song.title}</bdi>
-            <SongVersionLines row={song} />
-          </div>
-        </div>
-      )}
-      {removal.isMakerKnown || hasOtherVersions
-        ? <span id={explanationId}>{!removal.isMakerKnown && <>Its folder: <span className="sv-sync-mono">{details.gameFolderPath}</span> · </>}<OtherVersionsText removal={removal} />{REMOVAL_LIMITS_TEXT}</span>
-        : <DeletedFolderText id={explanationId} folderPath={details.gameFolderPath} />}
-    </>
+    <div className="sv-sync-confirm" role="alertdialog" aria-labelledby={titleId} aria-describedby={removal?.shouldShowRow ? `${rowId} ${explanationId}` : explanationId} onKeyDown={handleKeyDown}>
+      <b id={titleId}><QuestionTitle title={song.title} removal={removal} /></b>
+      {removal?.shouldShowRow && <RemovedSongRow id={rowId} song={song} />}
+      <div id={explanationId}>
+        {removal
+          ? <RemovalExplanation removal={removal} gameFolderPath={gameFolderPath} />
+          : <>Deletes only <span className="sv-sync-mono">{gameFolderPath}</span>. Your audio and other songs stay.</>}
+      </div>
+      <div className="sv-sync-row">
+        <button ref={removeButtonRef} className="sv-sync-button sv-sync-button--danger sv-sync-button--small" type="button" onClick={onRemove}>Remove</button>
+        <button className="sv-sync-button sv-sync-button--ghost sv-sync-button--small" type="button" onClick={onCancel}>Cancel</button>
+      </div>
+    </div>
   );
 }
 
-function DeletedFolderText({ id, folderPath }: { id: string; folderPath: string | null }): ReactElement {
-  return <span id={id}>Deletes only <span className="sv-sync-mono">{folderPath}</span>. Your audio and other songs stay.</span>;
+function QuestionTitle({ title, removal }: { title: string; removal: SongRemovalView | undefined }): ReactElement {
+  if (!removal) return <>Remove {title} from your game?</>;
+  if (removal.otherVersionCount > 0) return <>Remove this version of “<bdi>{title}</bdi>”?</>;
+  return <>Remove “<bdi>{title}</bdi>” from your game?</>;
+}
+
+function RemovedSongRow({ id, song }: { id: string; song: SongRowView }): ReactElement {
+  return (
+    <div id={id} className="sv-sync-confirm-song" role="group" aria-label={getSongRowTexts(song).join(', ')}>
+      <CoverArt coverArtUrl={song.coverArtUrl} />
+      <div className="sv-sync-song-title-block sv-sync-song-title-block--versions">
+        <bdi className="sv-sync-song-title">{song.title}</bdi>
+        <SongVersionLines row={song} />
+      </div>
+    </div>
+  );
+}
+
+function RemovalExplanation({ removal, gameFolderPath }: { removal: SongRemovalView; gameFolderPath: string | null }): ReactElement {
+  const reasonText = removal.withdrawal && REASON_TEXTS[removal.withdrawal];
+  return (
+    <>
+      {reasonText && <p>{reasonText}</p>}
+      {!removal.isMakerKnown && <p>Its folder: <span className="sv-sync-mono">{gameFolderPath}</span></p>}
+      <p><OtherVersionsText removal={removal} />{REMOVAL_LIMITS_TEXT}</p>
+    </>
+  );
 }
 
 function OtherVersionsText({ removal: { otherVersionCount, otherMakerName } }: { removal: SongRemovalView }): ReactElement | null {

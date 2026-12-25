@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
-import { buildEmptyInstalledSongsRecord, buildKnownSong, WITHHELD_VERSION, type ActivityEvent, type InstalledSong, type LibrarySongDetails, type PlayerVersion, type SongPlan } from '@dancedance/sync-core';
+import type { ReactNode } from 'react';
+import { describe, expect, it, vi, type Mock } from 'vitest';
+import { buildEmptyInstalledSongsRecord, buildKnownSong, WITHHELD_VERSION, type ActivityEvent, type InstalledSong, type LibrarySongDetails, type PlayerVersion, type SongPlan, type VersionWithdrawal } from '@dancedance/sync-core';
 import { ActivityScreen } from '../activity/activity-screen';
 import { SongDetailsDrawer } from '../songs/song-details-drawer';
 import { SongList } from '../songs/song-list';
@@ -9,6 +10,8 @@ import { buildActivityEntries, buildSongDetailsById, buildSongRows, getActivityE
 const OWN: LibrarySongDetails = { librarySongId: 'own', slug: 'night-drive', title: 'Night Drive', artist: 'Lumen Park', album: null, genre: 'Electronic', lengthSeconds: 221, levels: [1, 3, 6, 9, 12], bpm: 118, videoId: null, chartVersion: 'v1', imageKinds: [], hasFingerprint: true, songPageId: 'page_night' };
 const MIKA = buildVersion({ librarySongId: 'mika', makerName: '@mika_steps', label: 'calm', ladderStatus: 'pending' });
 const FOX = buildVersion({ librarySongId: 'fox', makerName: '@stepfox', numberOnPage: 3, ladderStatus: 'ranked' });
+/** As Sync knows it once the team hid or removed it. */
+const WITHHELD: LibrarySongDetails = { ...MIKA, playerVersion: WITHHELD_VERSION };
 /** As a site from before versions sends it. */
 const OLD: LibrarySongDetails = { ...OWN, librarySongId: 'old', songPageId: undefined };
 
@@ -21,9 +24,9 @@ function buildCopy(song: LibrarySongDetails): InstalledSong {
 }
 
 /** Every song given is in the game; the ones in leftSongs are no longer in the library. */
-function buildInput({ librarySongs, leftSongs = [] }: { librarySongs: LibrarySongDetails[]; leftSongs?: LibrarySongDetails[] }): SongViewInput {
+function buildInput({ librarySongs, leftSongs = [], withdrawal }: { librarySongs: LibrarySongDetails[]; leftSongs?: LibrarySongDetails[]; withdrawal?: VersionWithdrawal }): SongViewInput {
   const plans = [...librarySongs.map((song): SongPlan => ({ librarySongId: song.librarySongId, status: 'update-available', actions: [], isWaitingForAddon: false })), ...leftSongs.map((song): SongPlan => ({ librarySongId: song.librarySongId, status: 'removed-from-library', actions: [], isWaitingForAddon: false }))];
-  const record = { ...buildEmptyInstalledSongsRecord(), installedSongs: [...librarySongs, ...leftSongs].map(buildCopy) };
+  const record = { ...buildEmptyInstalledSongsRecord(), installedSongs: [...librarySongs, ...leftSongs].map(buildCopy).map((copy) => (withdrawal ? { ...copy, known: { ...copy.known, withdrawal } } : copy)) };
   return { librarySongs, songPlans: plans, audioResultsBySongId: new Map(), record, pickedSongIds: new Set(), addonNamesBySourceId: new Map(), shouldNameMakers: true };
 }
 
@@ -61,10 +64,10 @@ describe('the rows of two versions of one song', () => {
     const [row] = renderRows(buildInput({ librarySongs: [MIKA], leftSongs: [FOX] }));
     expect(row?.title).toBe('Night Drive · Lumen Park · by @mika_steps · calm · Pending');
     expect(screen.getByRole('button', { name: 'Night Drive, Lumen Park, by @mika_steps, calm, Pending — details' }).title).toBe(row?.title);
-    expect(screen.getByRole('button', { name: 'Update Night Drive by @mika_steps, calm' }).textContent).toBe('Update now');
-    expect(screen.getByRole('button', { name: 'Remove Night Drive by @stepfox, #3, from my game' }).textContent).toBe('Remove from game');
+    expect(screen.getByRole('button', { name: 'Update now, Night Drive by @mika_steps, calm' }).textContent).toBe('Update now');
+    expect(screen.getByRole('button', { name: 'Remove from game, Night Drive by @stepfox, #3' }).textContent).toBe('Remove from game');
     expect(screen.getByRole('button', { name: 'Keep, Night Drive by @stepfox, #3' })).toBeDefined();
-    expect(screen.getByRole('button', { name: 'Sync Night Drive by @mika_steps, calm' })).toBeDefined();
+    expect(screen.getByRole('button', { name: 'Sync, Night Drive by @mika_steps, calm' })).toBeDefined();
   });
 
   it('put a Hebrew name, artist, maker and label each in its own <bdi>', () => {
@@ -103,11 +106,18 @@ describe('the grey row of a version that left the library', () => {
     expect(rows[1]?.querySelector('.sv-sync-levels')?.textContent).toBe('136912');
   });
 
-  it('because the team removed it says "by another player" and nothing else', () => {
-    const rows = renderRows(buildInput({ librarySongs: [], leftSongs: [{ ...MIKA, playerVersion: WITHHELD_VERSION }] }));
+  it.each(['removed-for-good', 'hidden'] as const)('because the team withdrew it (%s) says "by another player" and nothing else', (withdrawal) => {
+    const rows = renderRows(buildInput({ librarySongs: [], leftSongs: [WITHHELD], withdrawal }));
     expect(rows.map(getLines)).toEqual([['Night Drive', 'Lumen Park·by another player', undefined]]);
+    expect(rows[0]?.className).toContain('sv-sync-song-row--gone');
   });
 });
+
+const LAST_LINE = 'Only its folder in the game goes. Your own music file stays.';
+
+function getExplanation(question: HTMLElement): (string | null)[] {
+  return [...question.querySelectorAll('p')].map((line) => line.textContent);
+}
 
 describe('the question before a song is removed', () => {
   function openQuestion({ input, librarySongId, onSongAction = vi.fn() }: { input: SongViewInput; librarySongId: string; onSongAction?: () => void }): HTMLElement {
@@ -118,52 +128,38 @@ describe('the question before a song is removed', () => {
     return screen.getByRole('alertdialog');
   }
 
-  function getExplanation(question: HTMLElement): string | null | undefined {
-    return question.querySelector('#sv-sync-remove-explanation')?.textContent;
-  }
+  const OLD_2 = { ...OLD, librarySongId: 'old-2' };
+  const OLD_3 = { ...OLD, librarySongId: 'old-3' };
+  const ANONYMOUS = buildVersion({ librarySongId: 'anonymous', kind: 'anonymous', makerName: 'an anonymous player' });
+  const VERSION_TITLE = 'Remove this version of “Night Drive”?';
+  const ONLY_TITLE = 'Remove “Night Drive” from your game?';
+  const FOLDER_LINE = 'Its folder: Songs/superstep/Night Drive old';
 
-  it('names the one other version that stays, and shows which one goes', () => {
-    const question = openQuestion({ input: buildInput({ librarySongs: [OWN, MIKA] }), librarySongId: 'mika' });
-    expect(screen.getByRole('alertdialog', { name: 'Remove this version of “Night Drive”?' })).toBe(question);
-    expect(getLines(question)).toEqual(['Night Drive', 'Lumen Park·by @mika_steps', 'calmPending']);
-    expect(getExplanation(question)).toBe('The other one, by superstep, stays in your game. Only its folder in the game goes. Your own music file stays.');
+  it.each([
+    ['one other version, by superstep', [MIKA, OWN], VERSION_TITLE, 'Lumen Park·by @mika_steps', [`The other one, by superstep, stays in your game. ${LAST_LINE}`]],
+    ['one other version, by a player', [OWN, FOX], VERSION_TITLE, 'Lumen Park·by superstep', [`The other one, by @stepfox, stays in your game. ${LAST_LINE}`]],
+    ['one other version, by an anonymous player', [OWN, ANONYMOUS], VERSION_TITLE, 'Lumen Park·by superstep', [`The other one, by an anonymous player, stays in your game. ${LAST_LINE}`]],
+    ['two other versions', [FOX, OWN, MIKA], VERSION_TITLE, 'Lumen Park·by @stepfox', [`The 2 other versions stay in your game. ${LAST_LINE}`]],
+    ['the only version, by a player', [MIKA], ONLY_TITLE, 'Lumen Park·by @mika_steps', [LAST_LINE]],
+    ['the only version, by superstep', [OWN], ONLY_TITLE, undefined, [LAST_LINE]],
+    ['no maker known, no other version', [OLD], ONLY_TITLE, 'Lumen Park', [FOLDER_LINE, LAST_LINE]],
+    ['no maker known, one other', [OLD, OLD_2], VERSION_TITLE, 'Lumen Park', [FOLDER_LINE, `The other version stays in your game. ${LAST_LINE}`]],
+    ['no maker known, two others', [OLD, OLD_2, OLD_3], VERSION_TITLE, 'Lumen Park', [FOLDER_LINE, `The 2 other versions stay in your game. ${LAST_LINE}`]],
+  ])('%s', (_case, librarySongs, title, secondLine, explanation) => {
+    const question = openQuestion({ input: buildInput({ librarySongs }), librarySongId: librarySongs[0]?.librarySongId ?? '' });
+    expect(screen.getByRole('alertdialog', { name: title })).toBe(question);
+    expect(getLines(question)[1]).toBe(secondLine);
+    expect(getExplanation(question)).toEqual(explanation);
   });
 
-  it('names the other maker when superstep’s version goes', () => {
-    const question = openQuestion({ input: buildInput({ librarySongs: [OWN, FOX] }), librarySongId: 'own' });
-    expect(getLines(question)[1]).toBe('Lumen Park·by superstep');
-    expect(getExplanation(question)).toContain('The other one, by @stepfox, stays in your game.');
-  });
-
-  it('counts two or more others', () => {
-    const question = openQuestion({ input: buildInput({ librarySongs: [OWN, MIKA, FOX] }), librarySongId: 'fox' });
-    expect(screen.getByRole('alertdialog', { name: 'Remove this version of “Night Drive”?' })).toBe(question);
-    expect(getExplanation(question)).toBe('The 2 other versions stay in your game. Only its folder in the game goes. Your own music file stays.');
-  });
-
-  it('shows the row of a player’s only version', () => {
-    const question = openQuestion({ input: buildInput({ librarySongs: [MIKA] }), librarySongId: 'mika' });
-    expect(screen.getByRole('alertdialog', { name: 'Remove “Night Drive” from your game?' })).toBe(question);
-    expect(getLines(question)[1]).toBe('Lumen Park·by @mika_steps');
-    expect(getExplanation(question)).toBe('Only its folder in the game goes. Your own music file stays.');
-  });
-
-  it('shows no row for superstep’s only version', () => {
-    const question = openQuestion({ input: buildInput({ librarySongs: [OWN] }), librarySongId: 'own' });
-    expect(screen.getByRole('alertdialog', { name: 'Remove “Night Drive” from your game?' })).toBe(question);
-    expect(getLines(question)).toEqual([undefined, undefined, undefined]);
-    expect(getExplanation(question)).toBe('Only its folder in the game goes. Your own music file stays.');
-  });
-
-  it('shows the folder when Sync doesn’t know the maker', () => {
-    const question = openQuestion({ input: buildInput({ librarySongs: [OLD, { ...OLD, librarySongId: 'old-2' }] }), librarySongId: 'old-2' });
-    expect(screen.getByRole('alertdialog', { name: 'Remove this version of “Night Drive”?' })).toBe(question);
-    expect(getExplanation(question)).toBe('Its folder: Songs/superstep/Night Drive old-2 · The other version stays in your game. Only its folder in the game goes. Your own music file stays.');
-  });
-
-  it('shows the folder in today’s words when nobody knows the maker of the only one', () => {
-    const question = openQuestion({ input: buildInput({ librarySongs: [OLD] }), librarySongId: 'old' });
-    expect(getExplanation(question)).toBe('Deletes only Songs/superstep/Night Drive old. Your audio and other songs stay.');
+  it.each([
+    ['removed-for-good' as const, ['It’s off the site for good, so you can’t download it again.', LAST_LINE]],
+    ['hidden' as const, ['The team is looking at it, so you can’t download it right now.', LAST_LINE]],
+    ['unknown' as const, [LAST_LINE]],
+  ])('says first why a version can’t be downloaded again: %s', (withdrawal, explanation) => {
+    const question = openQuestion({ input: buildInput({ librarySongs: [], leftSongs: [WITHHELD], withdrawal }), librarySongId: 'mika' });
+    expect(getLines(question)[1]).toBe('Lumen Park·by another player');
+    expect(getExplanation(question)).toEqual(explanation);
   });
 
   it('removes by the id of the version', () => {
@@ -179,7 +175,72 @@ describe('the question before a song is removed', () => {
     const { rerender } = render(<SongDetailsDrawer details={before} onClose={vi.fn()} onSongAction={vi.fn()} />);
     fireEvent.click(screen.getByRole('button', { name: 'Remove from my game' }));
     rerender(<SongDetailsDrawer details={after} onClose={vi.fn()} onSongAction={vi.fn()} />);
-    expect(getExplanation(screen.getByRole('alertdialog'))).toContain('The other one, by superstep,');
+    expect(getExplanation(screen.getByRole('alertdialog'))[0]).toContain('The other one, by superstep,');
+  });
+});
+
+describe('"Remove from game" on a grey row', () => {
+  const REMOVE_MIKA = 'Remove from game, Night Drive by @mika_steps, calm';
+  const REMOVE_FOX = 'Remove from game, Night Drive by @stepfox, #3';
+
+  function renderGreyRows({ drawer }: { drawer?: ReactNode } = {}): Mock {
+    const onSongAction = vi.fn();
+    render(<SongList rows={buildSongRows(buildInput({ librarySongs: [OWN], leftSongs: [MIKA, FOX] }))} isSyncing={false} selectedSongId={null} onOpenSongDetails={vi.fn()} onSongAction={onSongAction} drawer={drawer} />);
+    return onSongAction;
+  }
+
+  function clickButton(name: string): HTMLElement {
+    const button = screen.getByRole('button', { name });
+    button.focus();
+    fireEvent.click(button);
+    return button;
+  }
+
+  it('asks first, in its row, and removes that version by its id', () => {
+    const onSongAction = renderGreyRows();
+    const button = clickButton(REMOVE_MIKA);
+    expect(onSongAction).not.toHaveBeenCalled();
+    const question = screen.getByRole('alertdialog', { name: 'Remove this version of “Night Drive”?' });
+    expect(button.closest('li')).toBe(question.closest('li'));
+    expect(getExplanation(question)).toEqual([`The 2 other versions stay in your game. ${LAST_LINE}`]);
+    expect(question.contains(document.activeElement)).toBe(true);
+    fireEvent.click(within(question).getByRole('button', { name: 'Remove' }));
+    expect(onSongAction.mock.calls).toEqual([[{ librarySongId: 'mika', action: 'remove-from-game' }]]);
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+  });
+
+  it.each(['Cancel', 'Escape'])('closes on %s, and the button has the focus again', (way) => {
+    const onSongAction = renderGreyRows();
+    const button = clickButton(REMOVE_MIKA);
+    const question = screen.getByRole('alertdialog');
+    if (way === 'Cancel') fireEvent.click(within(question).getByRole('button', { name: 'Cancel' }));
+    else fireEvent.keyDown(within(question).getByRole('button', { name: 'Remove' }), { key: 'Escape' });
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(document.activeElement).toBe(button);
+    expect(onSongAction).not.toHaveBeenCalled();
+  });
+
+  it('asks one question at a time, also beside the song’s details', () => {
+    const details = buildSongDetailsById(buildInput({ librarySongs: [OWN], leftSongs: [MIKA, FOX] })).own;
+    if (!details) throw new Error('No details.');
+    const onClose = vi.fn();
+    renderGreyRows({ drawer: <SongDetailsDrawer details={details} onClose={onClose} onSongAction={vi.fn()} /> });
+    for (const name of [REMOVE_MIKA, REMOVE_FOX, 'Remove from my game', REMOVE_MIKA]) {
+      clickButton(name);
+      expect(screen.getAllByRole('alertdialog')).toHaveLength(1);
+    }
+    clickButton('Remove from my game');
+    fireEvent.keyDown(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Remove' }), { key: 'Escape' });
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Remove from my game' }));
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('leaves "Keep" working at once', () => {
+    const onSongAction = renderGreyRows();
+    clickButton('Keep, Night Drive by @mika_steps, calm');
+    expect(onSongAction.mock.calls).toEqual([[{ librarySongId: 'mika', action: 'keep-in-game' }]]);
+    expect(screen.queryByRole('alertdialog')).toBeNull();
   });
 });
 
