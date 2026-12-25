@@ -34,6 +34,8 @@ export interface DesktopSettings {
   startCommandsByBaseUrl: Record<string, string>;
   replaceEditedSongIds: string[];
   removeFromGameSongIds: string[];
+  /** Songs that left the library and stay in the game because the player chose "Keep"; Sync asks no more about them. */
+  keepInGameSongIds: string[];
   updateSongIds: string[];
   /** Newest last, at most MAX_ACTIVITY_EVENTS. */
   activity: ActivityLogEvent[];
@@ -60,6 +62,7 @@ export function buildDefaultSettings(): DesktopSettings {
     startCommandsByBaseUrl: {},
     replaceEditedSongIds: [],
     removeFromGameSongIds: [],
+    keepInGameSongIds: [],
     updateSongIds: [],
     activity: [],
     lastSyncAt: null,
@@ -93,6 +96,7 @@ export function parseSettings(value: unknown): DesktopSettings {
     startCommandsByBaseUrl: Object.fromEntries(Object.entries(getStringsByKey(saved.startCommandsByBaseUrl)).filter(([baseUrl]) => isOnThisComputer(baseUrl))),
     replaceEditedSongIds: hasCurrentChoices ? getStrings(saved.replaceEditedSongIds) : [],
     removeFromGameSongIds: hasCurrentChoices ? getStrings(saved.removeFromGameSongIds) : [],
+    keepInGameSongIds: getStrings(saved.keepInGameSongIds),
     updateSongIds: getStrings(saved.updateSongIds),
     activity: Array.isArray(saved.activity) ? (saved.activity as ActivityLogEvent[]).slice(-MAX_ACTIVITY_EVENTS) : [],
     lastSyncAt: typeof saved.lastSyncAt === 'string' ? saved.lastSyncAt : null,

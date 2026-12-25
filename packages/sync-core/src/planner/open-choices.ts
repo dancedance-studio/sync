@@ -14,8 +14,15 @@ export function getOpenChoices({ choices, finalPlan }: { choices: PlayerChoices;
   return {
     replaceEditedSongIds: getOpenIds(choices.replaceEditedSongIds, isWaitingToReplaceEdits),
     removeFromGameSongIds: getOpenIds(choices.removeFromGameSongIds, hasLeftTheLibrary),
+    // "Keep" lasts while the song is out of the library. Should it come back and leave again, Sync asks again.
+    keepInGameSongIds: getOpenIds(choices.keepInGameSongIds ?? new Set(), hasLeftTheLibrary),
     updateSongIds: getOpenIds(choices.updateSongIds, (songPlan) => songPlan.status !== 'synced'),
   };
+}
+
+/** Nothing left to do for this song, for Sync or for the player. */
+export function isSettledSongPlan(songPlan: SongPlan): boolean {
+  return songPlan.status === 'synced' || songPlan.isKeptInGame === true;
 }
 
 /** Still "Syncing…" after the sync means the write failed, so the next sync tries again. */

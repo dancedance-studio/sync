@@ -126,3 +126,45 @@ describe('“Remove from my game” for a song that is in the library', () => {
     expect(await readSteps()).toBe('the player’s own steps');
   });
 });
+
+describe('a song that left the library', () => {
+  it('has a row, and only the player’s "Remove from game" deletes its copy', async () => {
+    librarySongs = [];
+    const controller = await startController();
+    await controller.syncNow();
+    expect(await controller.getState()).toMatchObject({ trayStatus: 'needs-attention', finishedSync: { needsYouCount: 1 }, songs: [{ title: 'Night Drive', status: 'removed-from-library' }] });
+    expect(await readSteps()).toBe(LIBRARY_STEPS);
+    await controller.runSongAction({ librarySongId: SONG_ID, action: 'remove-from-game' });
+    await expect(readSteps()).rejects.toThrow('ENOENT');
+    expect(await controller.getState()).toMatchObject({ trayStatus: 'synced', songs: [] });
+  });
+
+  it('needs the player no more after "Keep", also after a restart', async () => {
+    librarySongs = [];
+    await (await startController()).runSongAction({ librarySongId: SONG_ID, action: 'keep-in-game' });
+    const restarted = await startController();
+    await restarted.syncNow();
+    expect(await restarted.getState()).toMatchObject({ trayStatus: 'synced', finishedSync: { needsYouCount: 0 }, songs: [{ status: 'removed-from-library', statusActions: [] }] });
+    expect(await readSteps()).toBe(LIBRARY_STEPS);
+  });
+
+  it('is a normal song when it comes back, and Sync asks again when it leaves once more', async () => {
+    librarySongs = [];
+    const controller = await startController();
+    await controller.runSongAction({ librarySongId: SONG_ID, action: 'keep-in-game' });
+    librarySongs = [LIBRARY_SONG];
+    await controller.syncNow();
+    expect((await controller.getState()).songs).toMatchObject([{ title: 'Night Drive', artist: 'Lumen Park', status: 'synced' }]);
+    librarySongs = [];
+    await controller.syncNow();
+    expect((await controller.getState()).trayStatus).toBe('needs-attention');
+  });
+
+  it('can still be removed after "Keep"', async () => {
+    librarySongs = [];
+    const controller = await startController();
+    await controller.runSongAction({ librarySongId: SONG_ID, action: 'keep-in-game' });
+    await controller.runSongAction({ librarySongId: SONG_ID, action: 'remove-from-game' });
+    await expect(readSteps()).rejects.toThrow('ENOENT');
+  });
+});

@@ -6,14 +6,17 @@ import {
   getSongFolderMoves,
   getTargetFolderPaths,
   isGeneratedSongActivityEvent,
+  isSettledSongPlan,
   type ActivityEvent,
   type ActivityLogEvent,
   type GeneratedSongActivityEvent,
   type GeneratedSongActivityStep,
   type AudioSearchResult,
   type FolderLayout,
+  type InstalledSong,
   type InstalledSongsRecord,
   type SongPlan,
+  type SongSyncStatus,
   type LibrarySongDetails,
 } from '@dancedance/sync-core';
 import type { ActivityEntryView, ActivityKind, DifficultyLevels, LayoutPreview, LayoutPreviewGroup, LayoutPreviewsByLayout, SongAudioSource, SongDetailsView, SongRowView, TrayStatus } from '../sync-ui-types';
@@ -55,23 +58,49 @@ export interface SongViewInput {
 
 export function buildSongRows(input: SongViewInput): SongRowView[] {
   const plansBySongId = new Map(input.songPlans.map((songPlan) => [songPlan.librarySongId, songPlan]));
-  return input.librarySongs.map((song) => ({
+  return [
+    ...input.librarySongs.map((song) => buildSongRow({ input, song, status: plansBySongId.get(song.librarySongId)?.status ?? 'needs-audio' })),
+    ...getSongsLeftInGame(input).map((song) => ({
+      // Also while a removal that failed waits for the next sync, so the player can still change their mind.
+      ...buildSongRow({ input, song, status: 'removed-from-library' }),
+      ...(plansBySongId.get(song.librarySongId)?.isKeptInGame === true ? { statusActions: [] } : {}),
+    })),
+  ];
+}
+
+function buildSongRow({ input, song, status }: { input: SongViewInput; song: LibrarySongDetails; status: SongSyncStatus }): SongRowView {
+  return {
     librarySongId: song.librarySongId,
     title: song.title,
     artist: song.artist,
     genre: song.genre,
     coverArtUrl: null,
     levels: getDifficultyLevels(song.levels),
-    status: plansBySongId.get(song.librarySongId)?.status ?? 'needs-audio',
+    status,
     audioSource: getAudioSource({ input, librarySongId: song.librarySongId }),
     addedAt: 0,
     note: getSongNote({ input, librarySongId: song.librarySongId }),
-  }));
+  };
+}
+
+/** Songs that left the library while their copy is still in the game: the sync has a plan for them, the site sends nothing. */
+function getSongsLeftInGame({ librarySongs, songPlans, record }: SongViewInput): LibrarySongDetails[] {
+  const librarySongIds = new Set(librarySongs.map((song) => song.librarySongId));
+  const leftSongIds = songPlans.map((songPlan) => songPlan.librarySongId).filter((librarySongId) => !librarySongIds.has(librarySongId));
+  return leftSongIds.flatMap((librarySongId) => {
+    const installedSong = findInstalledSong({ record, librarySongId });
+    return installedSong ? [buildSongFromInstalledCopy(installedSong)] : [];
+  });
+}
+
+/** The record holds no title or artist, so the song goes by its folder's name and the rest is left empty. */
+function buildSongFromInstalledCopy({ librarySongId, folderPath, chartVersion }: InstalledSong): LibrarySongDetails {
+  return { librarySongId, slug: '', title: folderPath.at(-1) ?? 'A song', artist: '', album: null, genre: null, lengthSeconds: 0, levels: [], bpm: null, videoId: null, chartVersion, imageKinds: [], hasFingerprint: false };
 }
 
 export function buildSongDetailsById(input: SongViewInput): Record<string, SongDetailsView> {
   const rowsById = new Map(buildSongRows(input).map((row) => [row.librarySongId, row]));
-  return Object.fromEntries(input.librarySongs.flatMap((song) => {
+  return Object.fromEntries([...input.librarySongs, ...getSongsLeftInGame(input)].flatMap((song) => {
     const row = rowsById.get(song.librarySongId);
     return row ? [[song.librarySongId, buildSongDetails({ input, song, row })]] : [];
   }));
@@ -85,7 +114,7 @@ function buildSongDetails({ input, song, row }: { input: SongViewInput; song: Li
     song: row,
     album: song.album,
     bpmText: song.bpm === null ? '—' : `${String(Math.round(song.bpm))} BPM`,
-    lengthText: formatLength(song.lengthSeconds),
+    lengthText: song.lengthSeconds > 0 ? formatLength(song.lengthSeconds) : '—',
     statusNote: row.note ?? null,
     audioMatch: {
       fileName: installedSong?.music.fileName ?? null,
@@ -269,5 +298,5 @@ function getMoreGroupsText({ layout, moreGroupCount }: { layout: FolderLayout; m
 export function getTrayStatus({ isSyncing, isPaused, songPlans }: { isSyncing: boolean; isPaused: boolean; songPlans: readonly SongPlan[] }): TrayStatus {
   if (isPaused) return 'paused';
   if (isSyncing) return 'syncing';
-  return songPlans.every((songPlan) => songPlan.status === 'synced') ? 'synced' : 'needs-attention';
+  return songPlans.every(isSettledSongPlan) ? 'synced' : 'needs-attention';
 }

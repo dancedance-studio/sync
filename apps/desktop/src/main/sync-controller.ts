@@ -11,6 +11,7 @@ import {
   getGeneratedSongs,
   getOpenChoices,
   getPlayerGroupNames,
+  isSettledSongPlan,
   LOCAL_BRIDGE_HOST,
   LOCAL_BRIDGE_PORTS,
   LocalBridgePairing,
@@ -757,7 +758,7 @@ export class SyncController implements Omit<DesktopSyncBridge, 'onState'> {
     this.record = outcome.record;
     this.playerGroupNames = this.settings.game ? await getPlayerGroupNames({ songsFolder: this.buildSongsFolder(), record: this.record }) : [];
     const songPlans = outcome.finalPlan.songPlans;
-    this.finishedSync = { syncedCount: songPlans.filter((songPlan) => songPlan.status === 'synced').length, needsYouCount: songPlans.filter((songPlan) => songPlan.status !== 'synced').length };
+    this.finishedSync = { syncedCount: songPlans.filter((songPlan) => songPlan.status === 'synced').length, needsYouCount: songPlans.filter((songPlan) => !isSettledSongPlan(songPlan)).length };
     await this.saveSettings(withSettledChoices({ settings: withActivity({ settings: { ...this.settings, lastSyncAt: new Date().toISOString() }, events: outcome.events }), outcome }));
     await this.reportSeen(outcome);
     await this.reportComputerSongs();
@@ -980,19 +981,19 @@ function withSongChoice({ settings, librarySongId, action }: { settings: Desktop
   if (action === 'update') return { ...settings, updateSongIds: add(settings.updateSongIds) };
   if (action === 'replace-with-dancedance') return { ...settings, replaceEditedSongIds: add(settings.replaceEditedSongIds) };
   if (action === 'keep-mine') return { ...settings, replaceEditedSongIds: drop(settings.replaceEditedSongIds) };
-  if (action === 'remove-from-game') return { ...settings, removeFromGameSongIds: add(settings.removeFromGameSongIds) };
-  if (action === 'keep-in-game') return { ...settings, removeFromGameSongIds: drop(settings.removeFromGameSongIds) };
+  if (action === 'remove-from-game') return { ...settings, removeFromGameSongIds: add(settings.removeFromGameSongIds), keepInGameSongIds: drop(settings.keepInGameSongIds) };
+  if (action === 'keep-in-game') return { ...settings, removeFromGameSongIds: drop(settings.removeFromGameSongIds), keepInGameSongIds: add(settings.keepInGameSongIds) };
   return settings;
 }
 
 function buildPlayerChoices(settings: DesktopSettings): PlayerChoices {
-  return { replaceEditedSongIds: new Set(settings.replaceEditedSongIds), removeFromGameSongIds: new Set(settings.removeFromGameSongIds), updateSongIds: new Set(settings.updateSongIds) };
+  return { replaceEditedSongIds: new Set(settings.replaceEditedSongIds), removeFromGameSongIds: new Set(settings.removeFromGameSongIds), keepInGameSongIds: new Set(settings.keepInGameSongIds), updateSongIds: new Set(settings.updateSongIds) };
 }
 
 /** Once a sync has acted on a choice it is done, so it never repeats by surprise. */
 function withSettledChoices({ settings, outcome }: { settings: DesktopSettings; outcome: SyncOutcome }): DesktopSettings {
   const openChoices = getOpenChoices({ choices: buildPlayerChoices(settings), finalPlan: outcome.finalPlan });
-  return { ...settings, updateSongIds: [...openChoices.updateSongIds], replaceEditedSongIds: [...openChoices.replaceEditedSongIds], removeFromGameSongIds: [...openChoices.removeFromGameSongIds] };
+  return { ...settings, updateSongIds: [...openChoices.updateSongIds], replaceEditedSongIds: [...openChoices.replaceEditedSongIds], removeFromGameSongIds: [...openChoices.removeFromGameSongIds], keepInGameSongIds: [...(openChoices.keepInGameSongIds ?? [])] };
 }
 
 function delay(milliseconds: number): Promise<void> {

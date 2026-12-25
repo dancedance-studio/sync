@@ -100,7 +100,8 @@ function planInstalledSong(options: { song: LibrarySong; check: InstalledSongChe
 /** Removing a song from the library never removes it from the game unless the player says so. */
 function planSongLeftTheLibrary({ check, choices }: { check: InstalledSongCheck; choices: PlayerChoices }): SongPlan {
   const { librarySongId, folderPath } = check.installedSong;
-  if (!choices.removeFromGameSongIds.has(librarySongId)) return { librarySongId, status: 'removed-from-library', actions: [], isWaitingForAddon: false };
+  const isKeptInGame = choices.keepInGameSongIds?.has(librarySongId) === true;
+  if (!choices.removeFromGameSongIds.has(librarySongId)) return { librarySongId, status: 'removed-from-library', actions: [], isWaitingForAddon: false, ...(isKeptInGame ? { isKeptInGame } : {}) };
   return { librarySongId, status: 'syncing', actions: [{ kind: 'remove', librarySongId, at: folderPath }], isWaitingForAddon: false };
 }
 

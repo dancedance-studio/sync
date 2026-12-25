@@ -31,6 +31,8 @@ export interface SongPlan {
   /** In order; an empty list when nothing needs doing (or the player must choose first). */
   actions: SyncAction[];
   isWaitingForAddon: boolean;
+  /** The song left the library and the player chose "Keep", so nothing waits for them (isSettledSongPlan). */
+  isKeptInGame?: boolean;
 }
 
 export interface SyncPlan {
@@ -74,6 +76,8 @@ export interface PlayerChoices {
   replaceEditedSongIds: ReadonlySet<string>;
   /** For "Removed from library": remove it from the game. Default: keep it. */
   removeFromGameSongIds: ReadonlySet<string>;
+  /** For "Removed from library": keep it and stop asking. Missing: nobody chose "Keep" yet. */
+  keepInGameSongIds?: ReadonlySet<string>;
   /** For "Update available" when automatic updates are off. */
   updateSongIds: ReadonlySet<string>;
 }
