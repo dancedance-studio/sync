@@ -823,7 +823,8 @@ export class SyncController implements Omit<DesktopSyncBridge, 'onState'> {
     const reason = getSyncFaultReasonOrNull(error);
     this.libraryFaultReason = reason;
     if (reason === null) this.problem = getSyncStoppedProblem(error);
-    else await this.saveLibraryNotRead(reason);
+    // The line on the screen stays about superstep: that is why the sync stopped.
+    else await this.saveLibraryNotRead(reason).catch((saveError: unknown) => { this.logSupportError({ subject: 'the Activity entry could not be saved', error: saveError }); });
   }
 
   private async saveLibraryNotRead(reason: SyncFaultReason): Promise<void> {

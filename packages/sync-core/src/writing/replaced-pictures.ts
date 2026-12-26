@@ -1,3 +1,4 @@
+import { isStepsFileName } from '../ownership/steps-key';
 import { SongsFolderError, type SongsFolder } from '../songs-folder/songs-folder';
 import { buildSongsPath, getNameKey, type SongsPath } from '../songs-folder/songs-path';
 
@@ -22,7 +23,8 @@ export async function replacePictures({ songsFolder, folder, pictures }: { songs
 
 /**
  * Clears up after a sync that was cut off in the middle: an old picture without a new one in its place goes back, and
- * Sync's own files beside the pictures go. Only for a song folder of Sync's own that no other sync is writing.
+ * Sync's own files beside them go. New steps without the old ones stay: they are the only steps the song has. Only for
+ * a song folder of Sync's own that no other sync is writing.
  */
 export async function finishReplacingPictures({ songsFolder, folder }: { songsFolder: SongsFolder; folder: SongsPath }): Promise<void> {
   const fileNames = (await songsFolder.listEntries(folder)).filter((entry) => !entry.isFolder).map((entry) => entry.name);
@@ -33,7 +35,10 @@ export async function finishReplacingPictures({ songsFolder, folder }: { songsFo
     if (nameKeys.has(getNameKey(pictureName))) await songsFolder.removeFile(replacedPath);
     else await songsFolder.rename({ from: replacedPath, to: [...folder, pictureName] });
   }
-  for (const newName of fileNames.filter((fileName) => fileName.endsWith(NEW_FILE_SUFFIX))) await songsFolder.removeFile([...folder, newName]);
+  for (const newName of fileNames.filter((fileName) => fileName.endsWith(NEW_FILE_SUFFIX))) {
+    const fileName = newName.slice(0, -NEW_FILE_SUFFIX.length);
+    if (nameKeys.has(getNameKey(fileName)) || !isStepsFileName(fileName)) await songsFolder.removeFile([...folder, newName]);
+  }
 }
 
 async function replacePicture({ songsFolder, path, bytes }: { songsFolder: SongsFolder; path: SongsPath; bytes: Uint8Array }): Promise<void> {

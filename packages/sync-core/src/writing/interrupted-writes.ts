@@ -5,7 +5,7 @@ import { buildPartyFolderSongsRecord, withPartyFolder } from '../ownership/party
 import { getStartedWrites, withStartedWrites, type StartedWrite } from '../ownership/started-writes';
 import { SongsFolderError, type SongsFolder } from '../songs-folder/songs-folder';
 import { getNameKey } from '../songs-folder/songs-path';
-import { finishReplacingPictures, NEW_FILE_SUFFIX } from './replaced-pictures';
+import { finishReplacingPictures, NEW_FILE_SUFFIX, withSuffix } from './replaced-pictures';
 import { getTemporaryFolderPath } from './song-writer';
 
 interface RecoveryOptions {
@@ -28,10 +28,12 @@ export async function recoverInterruptedWrites({ record, ...options }: RecoveryO
   for (const startedWrite of getStartedWrites(record)) {
     if (startedWrite.installedSong) currentRecord = await withSongInPlace({ options, record: currentRecord, startedWrite, installedSong: startedWrite.installedSong });
     if (startedWrite.installedSong && options.isOnlySync) await finishPicturesOf({ songsFolder: options.songsFolder, installedSong: startedWrite.installedSong });
+    const hasUnnamedSteps = startedWrite.installedSong !== null && options.isOnlySync && (await hasUnnamedNewSteps({ songsFolder: options.songsFolder, installedSong: startedWrite.installedSong }));
+    if (hasUnnamedSteps) openWrites.push(startedWrite);
     if (!(await hasTemporaryFolder({ songsFolder: options.songsFolder, startedWrite }))) continue;
     // Songs only go into groups that are Sync's or didn't exist yet, so the hidden folder's group is Sync's too.
     currentRecord = withOwnedGroup({ record: currentRecord, groupName: startedWrite.groupName });
-    if (!(await isTemporaryFolderRemoved({ options, startedWrite }))) openWrites.push(startedWrite);
+    if (!(await isTemporaryFolderRemoved({ options, startedWrite })) && !hasUnnamedSteps) openWrites.push(startedWrite);
   }
   return withStartedWrites({ record: currentRecord, startedWrites: openWrites });
 }
@@ -66,6 +68,17 @@ async function finishReplacingSteps({ songsFolder, installedSong }: { songsFolde
     // A rename never replaces a file, so steps that are still there stay as they are.
     await songsFolder.rename({ from: newPath, to: [...installedSong.folderPath, fileName] }).catch(ignoreFolderError);
   }
+}
+
+/** The new steps couldn't get their name (a program held them open), so the note stays and the next sync tries again. */
+async function hasUnnamedNewSteps({ songsFolder, installedSong }: { songsFolder: SongsFolder; installedSong: InstalledSong }): Promise<boolean> {
+  if ((await checkInstalledSong({ songsFolder, installedSong })).state !== 'edited') return false;
+  for (const [fileName, chartHash] of Object.entries(installedSong.chartHashesByFileName)) {
+    const path = [...installedSong.folderPath, fileName];
+    const newText = await songsFolder.readText(withSuffix({ path, suffix: NEW_FILE_SUFFIX }));
+    if (newText !== null && getChartHash(newText) === chartHash && (await songsFolder.readText(path)) === null) return true;
+  }
+  return false;
 }
 
 /** Also for a song that gets no update now (the player edited its steps since), so its picture isn't missing until one comes. */

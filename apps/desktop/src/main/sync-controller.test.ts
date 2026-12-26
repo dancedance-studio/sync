@@ -432,6 +432,21 @@ describe('a sync that stops with a problem', () => {
   });
 });
 
+describe('superstep that can’t be read while the disk is full', () => {
+  it('stays said, the disk goes to the support log, and the next sync runs', async () => {
+    const controller = await startController();
+    brokenPaths.set('', 'no-answer');
+    vi.spyOn(JsonFileStore.prototype, 'save').mockRejectedValue(new SongsFolderError({ failure: 'disk-full', message: 'ENOSPC: no space left on device, write', driveName: 'C:' }));
+    await expect(controller.syncNow()).resolves.toBeUndefined();
+    expect(await controller.getState()).toMatchObject({ libraryFault: { reason: 'no-answer' }, problem: null, syncRun: null });
+    expect(supportLines.join('\n')).toContain('ENOSPC');
+    vi.restoreAllMocks();
+    brokenPaths.clear();
+    await controller.syncNow();
+    expect(await controller.getState()).toMatchObject({ libraryFault: null, songs: [{ status: 'synced' }] });
+  });
+});
+
 describe('“Use library version” on one party list’s copy', () => {
   const MY_STEPS = 'the player’s own steps';
   const getPartyStepsPath = (groupName: string): string => path.join(workFolder, 'Songs', groupName, 'Night Drive', 'Night Drive.ssc');
