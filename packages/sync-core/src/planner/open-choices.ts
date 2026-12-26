@@ -1,4 +1,4 @@
-import type { PlayerChoices, SongPlan, SyncPlan } from './sync-plan-types';
+import type { PartyFolderPlan, PlayerChoices, SongPlan, SyncPlan } from './sync-plan-types';
 
 /**
  * The choices that still wait after a sync, for the website or the app to remember until the next one; `finalPlan` is
@@ -23,7 +23,19 @@ export function getOpenChoices({ choices, finalPlan }: { choices: PlayerChoices;
     // "Keep" lasts while the song is out of the library. Should it come back and leave again, Sync asks again.
     keepInGameSongIds: getOpenIds(choices.keepInGameSongIds ?? new Set(), hasLeftTheLibrary),
     updateSongIds: getOpenIds(choices.updateSongIds, (songPlan) => songPlan.status !== 'synced'),
+    ...(choices.partyStepsKeysByListId ? { partyStepsKeysByListId: getOpenPartyStepsKeys({ partyStepsKeysByListId: choices.partyStepsKeysByListId, partyFolderPlans: finalPlan.partyFolderPlans }) } : {}),
   };
+}
+
+/** Without plans the site didn't say which lists there are, so nothing is known to be done; the saved steps keep a press safe. */
+function getOpenPartyStepsKeys({ partyStepsKeysByListId, partyFolderPlans }: { partyStepsKeysByListId: ReadonlyMap<string, ReadonlyMap<string, string>>; partyFolderPlans: readonly PartyFolderPlan[] | undefined }): ReadonlyMap<string, ReadonlyMap<string, string>> {
+  if (!partyFolderPlans) return partyStepsKeysByListId;
+  const openStepsKeysByListId = partyFolderPlans.filter((plan) => plan.isSynced).map(({ partyListId, songPlans }) => {
+    const waitingPlansById = new Map(songPlans.filter(isWaitingToReplaceEdits).map((songPlan) => [songPlan.librarySongId, songPlan]));
+    const openStepsKeys = [...(partyStepsKeysByListId.get(partyListId) ?? [])].filter(([librarySongId, stepsKey]) => waitingPlansById.has(librarySongId) && waitingPlansById.get(librarySongId)?.outdatedStepsKey !== stepsKey);
+    return [partyListId, new Map(openStepsKeys)] as const;
+  });
+  return new Map(openStepsKeysByListId.filter(([, stepsKeysBySongId]) => stepsKeysBySongId.size > 0));
 }
 
 /** Nothing left to do for this song, for Sync or for the player. */
