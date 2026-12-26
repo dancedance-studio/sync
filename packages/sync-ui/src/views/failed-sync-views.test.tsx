@@ -91,7 +91,7 @@ describe('the Activity after a sync that went wrong', () => {
     const songs = Array.from({ length: 10 }, (_unused, index) => ({ librarySongId: `song_${String(index)}`, folderPath: ['superstep', `Song ${String(index)}`], isInGame: index > 0, ...(index === 1 ? { song: MIKA } : {}) }));
     const entries = buildEntries([{ kind: 'songs-not-synced', at: AT, reason: 'no-answer', songs }]);
     expect(entries.map(getActivityEntryText)).toEqual(['Couldn’t sync 10 songs']);
-    expect(entries[0]?.details.map((detail) => [detail.value, detail.names?.length ?? 0])).toEqual([['The steps from before', 9], ['Not yet', 1], ['On your next sync', 0]]);
+    expect(entries[0]?.details.map((detail) => [detail.label, detail.value, detail.names?.length ?? 0])).toEqual([['The old steps stay', '', 9], ['Not in your game yet', '', 1], ['Next try', 'On your next sync', 0]]);
     expect(entries[0]?.details[0]?.names?.[0]).toBe('Night Drive by @mika_steps · calm');
   });
 
@@ -103,6 +103,11 @@ describe('the Activity after a sync that went wrong', () => {
   it('keeps today’s words for a problem of the computer, and for lines an older Sync saved', () => {
     const saved: ActivityEvent = { librarySongId: 'night', kind: 'failed', at: AT, folderPath: ['superstep', 'Night Drive'], failure: 'download-failed', message: 'An old sentence.' };
     expect(buildEntries([saved, { ...saved, failure: 'disk-full', message: 'Your disk is full.' }]).map((entry) => [getActivityEntryText(entry), entry.summaryText])).toEqual([['Couldn’t save Night Drive', 'Your disk is full.'], ['Couldn’t save Night Drive', 'An old sentence.']]);
+  });
+
+  it('never shows the code word of a failure', () => {
+    const [entry] = buildEntries([{ librarySongId: 'night', kind: 'failed', at: AT, folderPath: ['superstep', 'Night Drive'], failure: 'not-ours', message: 'A sentence.' }]);
+    expect(entry?.details).toEqual([{ label: 'Folder', value: 'Songs/superstep/Night Drive' }]);
   });
 
   it.each([

@@ -1,4 +1,4 @@
-import { DancedanceApiError } from '@dancedance/sync-core';
+import { DancedanceApiError, SongWriteError } from '@dancedance/sync-core';
 
 const MAX_CAUSE_DEPTH = 8;
 const ADDRESS_WITH_QUERY_PATTERN = /(https?:\/\/[^\s?#"')]*)[?#][^\s"')]*/g;
@@ -8,14 +8,15 @@ export function getSupportErrorText({ error, secret }: { error: unknown; secret:
   const texts: string[] = [];
   let current = error;
   for (let depth = 0; depth < MAX_CAUSE_DEPTH && current instanceof Error; depth += 1) {
-    texts.push(`${current.name}${getStatusText(current)}: ${current.message}`);
+    texts.push(`${current.name}${getCodeText(current)}: ${current.message}`);
     current = current.cause;
   }
   const text = (texts.length > 0 ? texts.join(' < ') : 'an error of an unknown kind').replace(ADDRESS_WITH_QUERY_PATTERN, '$1');
   return secret ? text.replaceAll(secret, '…') : text;
 }
 
-/** superstep's own error text may say nothing more than that something broke. */
-function getStatusText(error: Error): string {
-  return error instanceof DancedanceApiError ? ` ${String(error.status)}` : '';
+/** superstep's own error text may say nothing more than that something broke, and a failed song's is written for the player. */
+function getCodeText(error: Error): string {
+  if (error instanceof DancedanceApiError) return ` ${String(error.status)}`;
+  return error instanceof SongWriteError ? ` ${error.failure}` : '';
 }

@@ -31,7 +31,7 @@ import {
   SYNC_FAULT_MESSAGES,
   type VersionsInGame,
 } from '@dancedance/sync-core';
-import { getSongFailureNoteOrNull, SYNC_FAULT_ADVICE, SYNC_FAULT_TITLES, TRYING_BY_ITSELF_TEXT } from '../faults/sync-fault-words';
+import { getFailedSongStateText, getSongFailureNoteOrNull, SYNC_FAULT_ADVICE, SYNC_FAULT_TITLES, TRYING_BY_ITSELF_TEXT } from '../faults/sync-fault-words';
 import type { FinishedSyncFailureView } from '../progress/judgment-flash';
 import type { FinishedSyncView } from '../songs/sync-home-screen';
 import type { ActivityEntryView, ActivityKind, DifficultyLevels, LayoutPreview, LayoutPreviewGroup, LayoutPreviewsByLayout, SongAudioSource, SongDetailsView, SongFailureView, SongRemovalView, SongRowStatus, SongRowView, TrayStatus } from '../sync-ui-types';
@@ -286,12 +286,13 @@ function buildSongsNotSyncedEntry({ event: { at, reason, songs }, entryId, title
   };
 }
 
-/** For one song only what the game has; more songs are named under it. */
+/** For one song only what the game has; several songs stand by name beside what became of them. */
 function buildInGameDetails({ songs, getName }: { songs: readonly NotSyncedSong[]; getName: (song: NotSyncedSong) => string }): ActivityEntryView['details'] {
-  return [{ value: 'The steps from before', isInGame: true }, { value: 'Not yet', isInGame: false }].flatMap(({ value, isInGame }) => {
+  const [onlySong] = songs.length === 1 ? songs : [];
+  if (onlySong) return [{ label: 'In your game', value: onlySong.isInGame ? 'The steps from before' : 'Not yet' }];
+  return [true, false].flatMap((isInGame) => {
     const names = songs.filter((song) => song.isInGame === isInGame).map(getName);
-    if (names.length === 0) return [];
-    return [{ label: 'In your game', value, ...(songs.length > 1 ? { names } : {}) }];
+    return names.length === 0 ? [] : [{ label: getFailedSongStateText({ isInGame }), value: '', names }];
   });
 }
 
@@ -323,7 +324,7 @@ function buildSyncEntry({ event, entryId, titlesById }: { event: ActivityEvent; 
     highlightedText: titlesById.get(event.librarySongId) ?? event.folderPath.at(-1) ?? 'a song',
     textAfter: getSyncEntryTextAfter({ event, groupName }),
     summaryText: event.message ?? (event.kind === 'removed' ? `Deleted only Songs/${event.folderPath.join('/')}` : `Songs/${event.folderPath.join('/')}`),
-    details: [{ label: 'Folder', value: `Songs/${event.folderPath.join('/')}` }, ...(event.failure ? [{ label: 'Problem', value: event.failure }] : [])],
+    details: [{ label: 'Folder', value: `Songs/${event.folderPath.join('/')}` }],
   };
 }
 

@@ -685,7 +685,7 @@
 .sv-sync-name-rule { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: center; padding: 18px; border-radius: 16px; background: var(--sv-sync-panel-raised); border: 1px solid var(--sv-sync-border); }
 
 /* ---------- Activity ---------- */
-.sv-sync-timeline-names { margin: 2px 0 6px; padding: 0; list-style: none; }
+.sv-sync-timeline-names { margin: 0; padding: 0; list-style: none; }
 .sv-sync-copied { display: inline-flex; align-items: center; gap: 8px; color: var(--sv-sync-great); font-size: 13px; font-weight: 600; }
 .sv-sync-timeline { position: relative; display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .sv-sync-timeline-day { margin: 14px 0 4px; font: italic 800 12px/1 var(--sv-sync-font-display); font-stretch: 120%; letter-spacing: .16em; color: var(--sv-sync-text-subtle); text-transform: uppercase; }

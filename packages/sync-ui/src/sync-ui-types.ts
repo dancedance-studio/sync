@@ -231,7 +231,7 @@ export interface ActivityEntryView {
   version?: { makerName: string | null; labelText: string | null };
   textAfter: string;
   summaryText: string;
-  /** names: the songs a value is about, each on its own line under it. */
+  /** names: the songs a label is about, each on its own line; the value is then empty. */
   details: readonly { label: string; value: string; names?: readonly string[] }[];
 }
 

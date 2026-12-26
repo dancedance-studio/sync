@@ -1055,7 +1055,9 @@ function describeActivityEvent(event: ActivityLogEvent): string {
   const [entry] = buildActivityEntries({ events: [event], librarySongs: [], shouldNameMakers: true });
   if (entry && (event.kind === 'songs-not-synced' || event.kind === 'library-not-read')) return [getActivityEntryText(entry), entry.summaryText, ...getFolderPathTexts(event)].join(' — ');
   if (event.kind === 'songs-not-synced' || event.kind === 'library-not-read') return event.kind;
-  const placeText = `${event.folderPath.join('/')}${event.message ? ` — ${event.message}` : ''}`;
+  // The window leaves the failure's code word out; support needs it.
+  const failureText = event.kind === 'failed' && event.failure ? ` (${event.failure})` : '';
+  const placeText = `${event.folderPath.join('/')}${event.message ? ` — ${event.message}` : ''}${failureText}`;
   if (event.kind === 'generated-song') return `generated-song ${event.step} ${event.songTitle} ${placeText}`;
   return entry && event.song ? `${getActivityEntryText(entry)} — ${placeText}` : `${event.kind} ${placeText}`;
 }

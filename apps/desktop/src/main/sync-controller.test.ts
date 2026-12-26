@@ -391,6 +391,9 @@ describe('a song that couldn’t sync', () => {
     const controller = await startController();
     await controller.syncNow();
     expect(await controller.getState()).toMatchObject({ songs: [{ status: 'could-not-sync', note }], activity: [{ highlightedText: 'Night Drive', summaryText }], trayStatus: 'needs-attention' });
+    await controller.copyActivityDetails();
+    expect(copiedText).toContain(`${summaryText} (locked)`);
+    expect(supportLines.join('\n')).toContain('SongWriteError locked: ');
   });
 
   it('opens an Activity an older Sync saved, and settings without the new places', async () => {
