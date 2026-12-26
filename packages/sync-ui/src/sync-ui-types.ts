@@ -1,4 +1,4 @@
-import type { FolderLayout, GeneratorDifficulty, SongSourceInput, SongSyncStatus, LibrarySongChoice } from '@dancedance/sync-core';
+import type { FolderLayout, GeneratorDifficulty, SongSourceInput, SongSyncStatus, SongVersionWords, LibrarySongChoice, VersionWithdrawal } from '@dancedance/sync-core';
 
 /** The website shows browser permission prompts; the desktop app has a tray and background sync. */
 export type SyncPlatform = 'website' | 'desktop';
@@ -38,6 +38,31 @@ export interface SongRowView {
   note?: string | null;
   /** Leave it out to offer the status's usual choices; an empty list once the player has chosen. */
   statusActions?: readonly SongAction[];
+  /**
+   * Whose steps the song has, from the shared rule getSongVersionWords(); the row then has no genre. Leave it out for the
+   * row as it was before versions.
+   */
+  version?: SongVersionWords;
+  /**
+   * For the question before removing the song, which "Remove from game" on the row then asks too. Leave it out for the
+   * question as it was before versions, and a row that removes at once.
+   */
+  removal?: SongRemovalView;
+}
+
+/** What the question before removing a song says about the song's other versions in the game. */
+export interface SongRemovalView {
+  /** The song's folder in the game: "Songs/superstep/Night Drive". */
+  gameFolderPath: string;
+  otherVersionCount: number;
+  /** Who made the one other version that stays, ready to stand after "by "; null for none, several, or an unknown maker. */
+  otherMakerName: string | null;
+  /** False when Sync doesn't know whose steps these are: the question then shows the song's folder. */
+  isMakerKnown: boolean;
+  /** Whether the question shows the song's row again, so the player sees which version it is. */
+  shouldShowRow: boolean;
+  /** Why the version can't be downloaded again, when the team hid or removed it. */
+  withdrawal: VersionWithdrawal | null;
 }
 
 export type AudioEditMatch = 'same' | 'different' | 'unknown';
@@ -188,6 +213,8 @@ export interface ActivityEntryView {
   /** The sentence is textBefore + highlightedText (bold) + textAfter, for example "Added " + "Cheap Thrills" + " to Pop". */
   textBefore: string;
   highlightedText: string;
+  /** Between the song's name and textAfter: " by @mika_steps · calm". */
+  version?: { makerName: string | null; labelText: string | null };
   textAfter: string;
   summaryText: string;
   details: readonly { label: string; value: string }[];

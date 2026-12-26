@@ -6,6 +6,7 @@ import { ComboBox } from '../shared/combo-box';
 import { SegmentedControl, type SegmentedOption } from '../shared/small-parts';
 import type { SongRowView } from '../sync-ui-types';
 import { getArtistNameCounts, getGenreNameCounts, getSongCountsByStatus, getVisibleSongRows, hasActiveFilters, NO_SONG_FILTERS, type SongFilters, type SongSortOrder } from './song-filters';
+import { OneRemovalQuestion } from './removal-question-state';
 import { SongRow, type SongActionRequest } from './song-row';
 import { StatusCounterTiles } from './status-counter-tiles';
 
@@ -39,31 +40,33 @@ export function SongList(props: SongListProps): ReactElement {
   const clearFilters = (): void => { setFilters((current) => ({ ...NO_SONG_FILTERS, sortOrder: current.sortOrder })); };
   const hasDrawer = Boolean(props.drawer);
   return (
-    <div className={joinClassNames('sv-sync-song-browser', hasDrawer && 'sv-sync-song-browser--compact')}>
-      <StatusCounterTiles countsByStatus={getSongCountsByStatus(props.rows)} selectedStatus={filters.status} onSelectStatus={(status) => { updateFilters({ status }); }} />
-      <SongFilterBar rows={props.rows} filters={filters} onChange={updateFilters} onClear={clearFilters} />
-      <div className={joinClassNames('sv-sync-home-grid', hasDrawer && 'sv-sync-home-grid--with-drawer')}>
-        <div className="sv-sync-song-table">
-          <SongListHead />
-          <ul className="sv-sync-song-list" aria-label={`Your ${SITE_NAME} songs`}>
-            {shownRows.map((row) => (
-              <SongRow key={row.librarySongId} row={row} isSelected={row.librarySongId === props.selectedSongId} isSyncing={props.isSyncing} onOpenDetails={props.onOpenSongDetails} onSongAction={props.onSongAction} />
-            ))}
-          </ul>
-          {visibleRows.length === 0 && (
-            <div className="sv-sync-note" role="status">
-              <Icon name="info" />
-              <span>No songs match these filters. <button className="sv-sync-link-button" type="button" onClick={clearFilters}>Clear filters</button></span>
+    <OneRemovalQuestion>
+      <div className={joinClassNames('sv-sync-song-browser', hasDrawer && 'sv-sync-song-browser--compact')}>
+        <StatusCounterTiles countsByStatus={getSongCountsByStatus(props.rows)} selectedStatus={filters.status} onSelectStatus={(status) => { updateFilters({ status }); }} />
+        <SongFilterBar rows={props.rows} filters={filters} onChange={updateFilters} onClear={clearFilters} />
+        <div className={joinClassNames('sv-sync-home-grid', hasDrawer && 'sv-sync-home-grid--with-drawer')}>
+          <div className="sv-sync-song-table">
+            <SongListHead />
+            <ul className="sv-sync-song-list" aria-label={`Your ${SITE_NAME} songs`}>
+              {shownRows.map((row) => (
+                <SongRow key={row.librarySongId} row={row} isSelected={row.librarySongId === props.selectedSongId} isSyncing={props.isSyncing} onOpenDetails={props.onOpenSongDetails} onSongAction={props.onSongAction} />
+              ))}
+            </ul>
+            {visibleRows.length === 0 && (
+              <div className="sv-sync-note" role="status">
+                <Icon name="info" />
+                <span>No songs match these filters. <button className="sv-sync-link-button" type="button" onClick={clearFilters}>Clear filters</button></span>
+              </div>
+            )}
+            <div className="sv-sync-list-footer">
+              <span className="sv-sync-tabular" role="status">Showing {shownRows.length} of {props.rows.length} {props.rows.length === 1 ? 'song' : 'songs'}</span>
+              {shownRows.length < visibleRows.length && <button className="sv-sync-link-button" type="button" onClick={() => { setIsShowingAll(true); }}>Show all {visibleRows.length}</button>}
             </div>
-          )}
-          <div className="sv-sync-list-footer">
-            <span className="sv-sync-tabular" role="status">Showing {shownRows.length} of {props.rows.length} {props.rows.length === 1 ? 'song' : 'songs'}</span>
-            {shownRows.length < visibleRows.length && <button className="sv-sync-link-button" type="button" onClick={() => { setIsShowingAll(true); }}>Show all {visibleRows.length}</button>}
           </div>
+          {props.drawer}
         </div>
-        {props.drawer}
       </div>
-    </div>
+    </OneRemovalQuestion>
   );
 }
 

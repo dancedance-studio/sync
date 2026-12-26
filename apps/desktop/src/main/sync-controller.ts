@@ -25,6 +25,7 @@ import {
   DancedanceClient,
   withAddonOption,
   withRefreshedManifest,
+  withRemovedVersionsForgotten,
   writeGeneratedSong,
   type ActivityLogEvent,
   type AddonManifest,
@@ -58,6 +59,7 @@ import {
   buildSongRows,
   buildLinksTab,
   buildSongSourceTabs,
+  getActivityEntryText,
   getAddonOptionValuesFromViews,
   getTrayStatus,
   type AddonInstallPreview,
@@ -517,7 +519,7 @@ export class SyncController implements Omit<DesktopSyncBridge, 'onState'> {
   }
 
   async copyActivityDetails(): Promise<void> {
-    const lines = this.settings.activity.slice(-MAX_ACTIVITY_IN_COPY).map((event) => `${event.at} ${describeActivityKind(event)} ${event.folderPath.join('/')}${event.message ? ` — ${event.message}` : ''}`);
+    const lines = this.settings.activity.slice(-MAX_ACTIVITY_IN_COPY).map((event) => `${event.at} ${describeActivityEvent(event)}${event.folderPath.join('/')}${event.message ? ` — ${event.message}` : ''}`);
     await this.options.services.writeClipboard([`${APP_DISPLAY_NAME} ${this.options.appVersion}`, ...lines].join('\n'));
   }
 
@@ -707,7 +709,7 @@ export class SyncController implements Omit<DesktopSyncBridge, 'onState'> {
 
   private async fetchLibrarySongIdentities(): Promise<LibrarySongIdentity[]> {
     const librarySongs = this.lastOutcome?.librarySongs ?? (await this.buildLibrary().fetchLibrary().catch(() => []));
-    return librarySongs.map(({ librarySongId, title, artist, videoId }) => ({ librarySongId, title, artist, videoId }));
+    return librarySongs.map(({ librarySongId, title, artist, videoId, playerVersion }) => ({ librarySongId, title, artist, videoId, playerVersion }));
   }
 
   private async saveReport({ songKey, reportText }: { songKey: string; reportText: string }): Promise<void> {
@@ -759,7 +761,9 @@ export class SyncController implements Omit<DesktopSyncBridge, 'onState'> {
     this.playerGroupNames = this.settings.game ? await getPlayerGroupNames({ songsFolder: this.buildSongsFolder(), record: this.record }) : [];
     const songPlans = outcome.finalPlan.songPlans;
     this.finishedSync = { syncedCount: songPlans.filter((songPlan) => songPlan.status === 'synced').length, needsYouCount: songPlans.filter((songPlan) => !isSettledSongPlan(songPlan)).length };
-    await this.saveSettings(withSettledChoices({ settings: withActivity({ settings: { ...this.settings, lastSyncAt: new Date().toISOString() }, events: outcome.events }), outcome }));
+    const settings = withActivity({ settings: { ...this.settings, lastSyncAt: new Date().toISOString() }, events: outcome.events });
+    const activity = withRemovedVersionsForgotten({ events: settings.activity, withdrawalsBySongId: outcome.withdrawalsBySongId ?? new Map() });
+    await this.saveSettings(withSettledChoices({ settings: { ...settings, activity }, outcome }));
     await this.reportSeen(outcome);
     await this.reportComputerSongs();
   }
@@ -861,6 +865,7 @@ export class SyncController implements Omit<DesktopSyncBridge, 'onState'> {
       fetchLibrary: async () => (await client.fetchLibrary()).filter((song) => !replacedLibrarySongIds.has(song.librarySongId)),
       // Party copies stay even for a song the player replaced with their own: the list is shared with other players.
       fetchPartyLists: () => client.fetchPartyLists(),
+      fetchWithdrawnSongIds: () => client.fetchWithdrawnSongIds(),
       fetchFingerprint: (librarySongId) => client.fetchFingerprint(librarySongId),
       fetchSongFiles: (request) => client.fetchSongFiles(request),
     };
@@ -922,6 +927,7 @@ export class SyncController implements Omit<DesktopSyncBridge, 'onState'> {
       pickedSongIds: new Set(Object.keys(this.settings.pickedFilePathsBySongId)),
       addonNamesBySourceId: this.addonNamesBySourceId,
       partyLists: outcome?.partyLists ?? null,
+      shouldNameMakers: true,
     };
     const songs = buildSongRows(songViewInput);
     const layoutViews = buildLayoutViews({ librarySongs: outcome?.librarySongs ?? [], record: this.record, playerGroupNames: this.playerGroupNames });
@@ -958,7 +964,7 @@ export class SyncController implements Omit<DesktopSyncBridge, 'onState'> {
       syncRun: this.syncRun,
       finishedSync: this.finishedSync,
       lastSyncAt: this.settings.lastSyncAt,
-      activity: buildActivityEntries({ events: this.settings.activity, librarySongs: outcome?.librarySongs ?? [] }),
+      activity: buildActivityEntries({ events: this.settings.activity, librarySongs: outcome?.librarySongs ?? [], shouldNameMakers: true }),
       trayStatus: getTrayStatus({ isSyncing: this.syncRun !== null, isPaused: !this.settings.isBackgroundSyncOn, songPlans: outcome?.finalPlan.songPlans ?? [] }),
       updateVersion: readyUpdateVersion !== null && readyUpdateVersion !== this.dismissedUpdateVersion ? readyUpdateVersion : null,
       appVersions: buildAppVersionsView({ appUpdates: this.appUpdates, currentVersion: this.options.appVersion, settings: this.settings }),
@@ -973,8 +979,11 @@ function getReportFileName(songKey: string): string {
   return `${createHash('sha256').update(songKey).digest('hex').slice(0, 32)}.md`;
 }
 
-function describeActivityKind(event: ActivityLogEvent): string {
-  return event.kind === 'generated-song' ? `generated-song ${event.step} ${event.songTitle}` : event.kind;
+/** The words of the Activity screen, where they were saved with the line; older lines keep the event's own name. */
+function describeActivityEvent(event: ActivityLogEvent): string {
+  if (event.kind === 'generated-song') return `generated-song ${event.step} ${event.songTitle} `;
+  const [entry] = event.song ? buildActivityEntries({ events: [event], librarySongs: [], shouldNameMakers: true }) : [];
+  return entry ? `${getActivityEntryText(entry)} — ` : `${event.kind} `;
 }
 
 /** A choice on a song's row, remembered until a sync has acted on it. */

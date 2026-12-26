@@ -1,10 +1,13 @@
-import { useEffect, useRef, useState, type KeyboardEvent, type ReactElement } from 'react';
+import { useEffect, useRef, type KeyboardEvent, type ReactElement } from 'react';
+import { flushSync } from 'react-dom';
 import { Icon } from '../icons/icon';
 import { joinClassNames } from '../shared/class-names';
 import { CoverArt } from '../shared/cover-art';
 import { DifficultyPanels } from '../shared/difficulty-levels';
 import { StatusChip } from '../status/status-chip';
 import type { AudioMatchView, SongAction, SongDetailsView } from '../sync-ui-types';
+import { useRemovalQuestion } from './removal-question-state';
+import { RemoveSongQuestion } from './remove-song-question';
 import { SongAudioSourceLabel } from './song-audio-source';
 import type { SongActionRequest } from './song-row';
 
@@ -56,7 +59,7 @@ export function SongDetailsDrawer({ details, onClose, onSongAction }: SongDetail
         </section>
         <AudioMatchSection details={details} onAction={handleAction} />
         <InYourGameSection details={details} onAction={handleAction} />
-        <RemoveSection details={details} onAction={handleAction} />
+        <RemoveSection key={song.librarySongId} details={details} onAction={handleAction} />
       </div>
     </aside>
   );
@@ -105,31 +108,25 @@ function InYourGameSection({ details, onAction }: { details: SongDetailsView; on
 }
 
 function RemoveSection({ details, onAction }: { details: SongDetailsView; onAction: (action: SongAction) => void }): ReactElement {
-  const [isConfirming, setIsConfirming] = useState(false);
-  const confirmRef = useRef<HTMLDivElement>(null);
-  useEffect(() => { if (isConfirming) confirmRef.current?.querySelector('button')?.focus(); }, [isConfirming]);
-  useEffect(() => { setIsConfirming(false); }, [details.song.librarySongId]);
+  const question = useRemovalQuestion();
+  const askButtonRef = useRef<HTMLButtonElement>(null);
+  const closeQuestion = (): void => {
+    // The button is back on the page only once the question is gone.
+    flushSync(question.close);
+    askButtonRef.current?.focus();
+  };
   return (
     <section className="sv-sync-drawer-section sv-sync-danger-zone" aria-labelledby="sv-sync-drawer-danger">
       <h3 id="sv-sync-drawer-danger" className="sv-sync-visually-hidden">Remove song</h3>
-      {!isConfirming && (
+      {!question.isOpen && (
         <>
           <span className="sv-sync-text">Removes only this song&apos;s folder from your game. Your audio file stays where it is.</span>
-          <button className="sv-sync-button sv-sync-button--danger sv-sync-button--small sv-sync-align-start" type="button" disabled={details.gameFolderPath === null} onClick={() => { setIsConfirming(true); }}>
+          <button ref={askButtonRef} className="sv-sync-button sv-sync-button--danger sv-sync-button--small sv-sync-align-start" type="button" disabled={details.gameFolderPath === null} onClick={() => { question.open(details.song.removal); }}>
             <Icon name="trash" size={14} />Remove from my game
           </button>
         </>
       )}
-      {isConfirming && (
-        <div ref={confirmRef} className="sv-sync-confirm" role="alertdialog" aria-labelledby="sv-sync-remove-question" aria-describedby="sv-sync-remove-explanation">
-          <b id="sv-sync-remove-question">Remove {details.song.title} from your game?</b>
-          <span id="sv-sync-remove-explanation">Deletes only <span className="sv-sync-mono">{details.gameFolderPath}</span>. Your audio and other songs stay.</span>
-          <div className="sv-sync-row">
-            <button className="sv-sync-button sv-sync-button--danger sv-sync-button--small" type="button" onClick={() => { setIsConfirming(false); onAction('remove-from-game'); }}>Remove</button>
-            <button className="sv-sync-button sv-sync-button--ghost sv-sync-button--small" type="button" onClick={() => { setIsConfirming(false); }}>Cancel</button>
-          </div>
-        </div>
-      )}
+      {question.isOpen && <RemoveSongQuestion song={details.song} gameFolderPath={details.gameFolderPath} removal={question.removal} onRemove={() => { closeQuestion(); onAction('remove-from-game'); }} onCancel={closeQuestion} />}
     </section>
   );
 }

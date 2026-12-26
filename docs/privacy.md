@@ -13,7 +13,8 @@ sends:
   which addon)
 - for a song search you start on the website, the versions your addon found: each one's title, who uploaded it, its
   length, its video id, and the addresses of its page and its picture (never which addon found them)
-- requests for your library list and your party lists, and the songs' steps and pictures
+- requests for your library list, your party lists and the list of versions the team hid or removed, and the songs' steps and
+  pictures
 - the result of each sync: how many songs are in your game, and your game's name
 - your answers to jobs you start on the website, such as "Into my game" or a song link
 - the songs a community generator made on this computer (title, artist, generator, levels and when), for the website's

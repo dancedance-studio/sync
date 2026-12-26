@@ -2,6 +2,8 @@ import { findInstalledSong, withInstalledSong, withOwnedGroup, withoutInstalledS
 import { buildPartyFolderSongsRecord, findPartyFolder, getPartyFolders, withPartyFolder, type PartyFolder } from '../ownership/party-folders';
 import { getStartedWrites, withStartedWrites } from '../ownership/started-writes';
 import type { PartyFolderPlan, SongPlan, SyncAction, SyncPlan } from '../planner/sync-plan-types';
+import { buildActivitySongOrNull, type ActivitySong } from '../song-versions/activity-song';
+import { getVersionsInGame } from '../song-versions/versions-in-game';
 import { buildSongsPath, getNameKey } from '../songs-folder/songs-path';
 import { addSong, moveSong, removeSong, updateSong, type SongWriterDependencies } from './song-writer';
 import { SongWriteError, toSongWriteError, type SongWriteFailure } from './song-write-error';
@@ -18,6 +20,8 @@ export interface ActivityEvent {
   message?: string;
   /** Set for a copy in a party list's folder; the song may also have a folder of its own in the layout. */
   partyListId?: string;
+  /** The song's name and version as they were then. Missing in lines from before Sync kept them. */
+  song?: ActivitySong;
 }
 
 export interface SyncProgress {
@@ -63,11 +67,23 @@ export async function carryOutSyncPlan(options: {
     // A failed song may have left its hidden folder behind (a program held it open), so its notes stay for the next sync.
     const hasFailed = result.events.some((event) => event.kind === 'failed');
     record = withStartedWrites({ record: result.record, startedWrites: hasFailed ? startedWrites : startedWritesBefore });
-    events.push(...result.events);
+    events.push(...withActivitySong({ events: result.events, record: recordBefore, dependencies }));
     await options.onRecordChange?.(record);
     options.onProgress?.({ doneSongCount: index + 1, totalSongCount: songWorks.length, librarySongId: songWork.songPlan.librarySongId });
   }
   return { record: await removeEmptyOwnedGroups({ record, dependencies: options.dependencies }), events };
+}
+
+/** Named with the versions that were in the game at that moment; the song itself never counts as another version. */
+function withActivitySong({ events, record, dependencies }: { events: readonly ActivityEvent[]; record: InstalledSongsRecord; dependencies: SongWriterDependencies }): ActivityEvent[] {
+  if (events.length === 0) return [];
+  const versionsInGame = getVersionsInGame(record);
+  return events.map((event) => {
+    const { librarySongId, folderPath } = event;
+    const known = dependencies.getKnownSong?.(librarySongId) ?? versionsInGame.versionsBySongId.get(librarySongId)?.known;
+    const song = buildActivitySongOrNull({ librarySongId, song: known, folderName: folderPath.at(-1), versionsInGame });
+    return song ? { ...event, song } : event;
+  });
 }
 
 interface SongWork {

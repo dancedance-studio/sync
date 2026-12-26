@@ -5,6 +5,7 @@ import { buildEmptyInstalledSongsRecord, type InstalledSongsRecord } from '../..
 import type { PlayerChoices } from '../../planner/sync-plan-types';
 import { MemorySongsFolder } from '../../songs-folder/memory-songs-folder';
 import type { SongsPath } from '../../songs-folder/songs-path';
+import type { WithdrawnSongIds } from '../../song-versions/version-withdrawal';
 import type { SongFiles } from '../../writing/song-writer';
 import { runSync, type SyncLibrary, type SyncOutcome, type SyncPorts, type SyncSettings } from '../run-sync';
 
@@ -31,6 +32,10 @@ export class PretendLibrary implements SyncLibrary {
 
   fetchPartyLists(): Promise<SyncPartyList[]> {
     return Promise.resolve(this.partyLists);
+  }
+
+  fetchWithdrawnSongIds(): Promise<WithdrawnSongIds | null> {
+    return Promise.resolve(null);
   }
 
   fetchFingerprint(librarySongId: string): Promise<AudioFingerprint> {

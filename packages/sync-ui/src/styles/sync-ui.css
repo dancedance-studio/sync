@@ -393,7 +393,7 @@
 .sv-sync-song-row { position: relative; min-height: 80px; padding: 10px 12px; border-radius: 12px; background: var(--sv-sync-panel-deep); border: 1px solid var(--sv-sync-border-soft); }
 .sv-sync-song-row:hover { background: #141826; border-color: #33405e; }
 .sv-sync-song-row--selected { background: #141a28; border-color: #2f3a55; }
-.sv-sync-song-row--gone > :not(.sv-sync-song-status):not(.sv-sync-song-column--actions) { opacity: .6; }
+.sv-sync-song-row--gone:not(.sv-sync-song-row--versions) > :not(.sv-sync-song-status):not(.sv-sync-song-column--actions) { opacity: .6; }
 .sv-sync-song-title-block { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .sv-sync-song-title { padding: 0; border: 0; background: none; cursor: pointer; font: italic 800 17px/1.15 var(--sv-sync-font-display); font-stretch: 112%; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* Right-to-left titles (Hebrew) keep dir="auto" for their words but start at the same left edge as every other row. */
@@ -401,8 +401,37 @@
 .sv-sync-song-title:hover { color: var(--sv-sync-link-hover); text-decoration: underline; text-underline-offset: 3px; }
 .sv-sync-song-artist { font-size: 13px; color: var(--sv-sync-text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sv-sync-levels { display: flex; gap: 4px; }
+
+/* A row that says whose steps the song has: 19 + 2 + 16 + 3 + 18 px of text in a row of 74. */
+.sv-sync-song-row--versions { min-height: 74px; padding: 7px 12px; }
+.sv-sync-song-title-block--versions { gap: 0; container: sv-sync-song-text / inline-size; }
+.sv-sync-song-title-block--versions .sv-sync-song-title { line-height: 19px; }
+/* The name itself is the box that is cut, so a right-to-left one loses its end and not its beginning. */
+.sv-sync-song-title > bdi { display: block; overflow: hidden; text-overflow: ellipsis; text-align: left; }
+.sv-sync-song-by { display: flex; min-width: 0; height: 16px; margin-top: 2px; overflow: hidden; font-size: 13px; line-height: 16px; color: var(--sv-sync-text-muted); white-space: nowrap; }
+.sv-sync-song-by-artist { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.sv-sync-song-by-dot { flex: none; margin: 0 5px; }
+/* Only the artist shrinks; two shrinking texts would both be cut at the same time. */
+.sv-sync-song-by-maker { flex: none; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.sv-sync-song-by-dot + .sv-sync-song-by-maker { max-width: calc(100% - 15px); }
+.sv-sync-song-maker-name { font-weight: 600; color: var(--sv-sync-text); }
+.sv-sync-song-tags { display: flex; gap: 6px; min-width: 0; height: 18px; margin-top: 3px; white-space: nowrap; }
+.sv-sync-song-tag { flex: 0 1 auto; min-width: 34px; padding: 0 7px; overflow: hidden; text-overflow: ellipsis; text-align: center; border: 1px solid var(--sv-sync-border-strong); border-radius: 5px; background: var(--sv-sync-panel); color: #d5dbea; font: 500 11.5px/16px var(--sv-sync-font-body); }
+.sv-sync-song-step-tag { flex: none; padding: 0 6px; border: 1px solid #56617f; border-radius: 5px; color: var(--sv-sync-text-muted); font: italic 800 10.5px/16px var(--sv-sync-font-display); letter-spacing: .06em; text-transform: uppercase; }
+.sv-sync-song-step-tag--nominated { border-color: var(--sv-sync-light-blue); color: #8fefff; }
+.sv-sync-song-step-tag--ranked { border-color: #ffd23f; background: #ffd23f; color: #14110a; }
+/* The width of the text decides, not the window's: the maker is worth more than the artist. */
+@container sv-sync-song-text (width < 200px) {
+  .sv-sync-song-by--maker > .sv-sync-song-by-artist, .sv-sync-song-by--maker > .sv-sync-song-by-dot { display: none; }
+  .sv-sync-song-by-dot + .sv-sync-song-by-maker { max-width: 100%; }
+}
+/* Its buttons still work, so they keep their colour. */
+.sv-sync-song-row--gone.sv-sync-song-row--versions > .sv-sync-cover { filter: grayscale(1); opacity: .4; }
+.sv-sync-song-row--gone.sv-sync-song-row--versions .sv-sync-level { border-color: #56617f; color: var(--sv-sync-text-subtle); }
+.sv-sync-song-row--gone.sv-sync-song-row--versions :is(.sv-sync-song-title, .sv-sync-song-by, .sv-sync-song-maker-name, .sv-sync-song-tag, .sv-sync-source):not(.sv-sync-confirm *) { color: var(--sv-sync-text-subtle); }
 .sv-sync-level { display: inline-grid; place-items: center; width: 28px; height: 24px; border-radius: 6px; border: 1.5px solid var(--sv-sync-difficulty); background: #0d0f17; color: #fff; font: italic 800 12px/1 var(--sv-sync-font-display); font-variant-numeric: tabular-nums; }
 .sv-sync-level--missing { border: 1.5px dashed var(--sv-sync-border-strong); color: #7a85a6; background: transparent; }
+.sv-sync-song-row > .sv-sync-confirm { grid-column: 1 / -1; }
 .sv-sync-song-status { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-width: 0; }
 .sv-sync-status-actions { display: flex; flex-wrap: wrap; gap: 4px 10px; }
 .sv-sync-song-step { display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; color: #9fdcff; font-weight: 600; }
@@ -467,6 +496,10 @@
 .sv-sync-danger-zone h3 { color: #ff8a8a; }
 .sv-sync-confirm { display: flex; flex-direction: column; gap: 10px; padding: 12px; border-radius: 10px; background: #1d1013; border: 1px solid #6a2a32; font-size: 13px; color: #ffd6d6; line-height: 1.5; }
 .sv-sync-confirm b { color: #fff; }
+.sv-sync-confirm p { margin: 0; }
+.sv-sync-confirm .sv-sync-mono { overflow-wrap: anywhere; }
+.sv-sync-confirm-song { display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 14px; align-items: center; padding: 10px 12px; border: 1px solid #2c3550; border-radius: 12px; background: var(--sv-sync-field-background); }
+.sv-sync-confirm-song .sv-sync-song-title { display: block; cursor: default; text-decoration: none; color: #fff; }
 
 /* ---------- Banners and empty or error states ---------- */
 .sv-sync-needs-audio-banner { display: flex; align-items: center; flex-wrap: wrap; gap: 16px; padding: 14px 18px; border-radius: 14px; background: linear-gradient(90deg, rgba(255, 198, 0, .16), rgba(255, 198, 0, .04)); border: 1.5px solid rgba(255, 198, 0, .6); }
@@ -635,7 +668,7 @@
 .sv-sync-timeline-entry--open { background: #131826; border-color: #33405e; }
 .sv-sync-timeline-head { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto 28px; gap: 14px; align-items: center; width: 100%; min-height: 58px; padding: 8px 14px; border: 0; border-radius: 12px; background: none; color: inherit; text-align: left; font: inherit; cursor: pointer; }
 .sv-sync-timeline-icon { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; border: 1.5px solid color-mix(in srgb, var(--sv-sync-tone) 60%, transparent); background: color-mix(in srgb, var(--sv-sync-tone) 12%, #0e111a); color: var(--sv-sync-tone); }
-.sv-sync-timeline-text { display: block; font-size: 16px; color: var(--sv-sync-text); line-height: 1.4; }
+.sv-sync-timeline-text { display: block; font-size: 16px; color: var(--sv-sync-text); line-height: 1.4; overflow-wrap: anywhere; }
 .sv-sync-timeline-text b { color: #fff; font-weight: 600; }
 .sv-sync-timeline-summary { display: block; margin-top: 3px; font-size: 14px; color: var(--sv-sync-text-subtle); }
 .sv-sync-timeline-time { font-size: 13px; color: var(--sv-sync-text-subtle); font-variant-numeric: tabular-nums; }
