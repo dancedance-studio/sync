@@ -37,6 +37,10 @@ export interface FinishedSyncFailureView {
   /** Every other song that is in the game now, once this sync brought at least one; null when it brought none. */
   otherSongCount: number | null;
   hasSongsInGame: boolean;
+  /** The one song that couldn't sync, for "Couldn’t sync Night Drive"; without it, or with more songs, the head counts them. */
+  failedSongTitle?: string | null;
+  /** False when nothing but the failed songs is in the game: a head about one song then says nothing about others. */
+  hasOtherSongsInGame?: boolean;
 }
 
 export interface JudgmentFlashProps {
@@ -61,7 +65,7 @@ function FailedSyncHead({ failure, onSeeActivity, onTryAgain }: { failure: Finis
     <section className="sv-sync-panel sv-sync-judgment-panel" role="status">
       <JudgmentText word={getSyncFaultJudgmentWord(failure.reason)} />
       <div className="sv-sync-judgment-text">
-        <b>{getFailedSongsTitle(failure.failedSongCount)}</b>
+        <b>{failure.failedSongCount === 1 && failure.failedSongTitle ? <>Couldn’t sync <bdi>{failure.failedSongTitle}</bdi></> : getFailedSongsTitle(failure.failedSongCount)}</b>
         <span className="sv-sync-small sv-sync-muted">{[failure.reason && SYNC_FAULT_MESSAGES[failure.reason], getSongsInGameText(failure)].filter(Boolean).join(' ')}</span>
       </div>
       <div className="sv-sync-judgment-buttons">
@@ -72,8 +76,10 @@ function FailedSyncHead({ failure, onSeeActivity, onTryAgain }: { failure: Finis
   );
 }
 
-function getSongsInGameText({ otherSongCount, hasSongsInGame }: FinishedSyncFailureView): string | null {
-  if (otherSongCount !== null && otherSongCount > 0) return `The other ${String(otherSongCount)} ${otherSongCount === 1 ? 'is' : 'are'} in your game.`;
+function getSongsInGameText({ failedSongCount, otherSongCount, hasSongsInGame, hasOtherSongsInGame }: FinishedSyncFailureView): string | null {
+  if (otherSongCount === 1) return 'The other one is in your game.';
+  if (otherSongCount !== null && otherSongCount > 0) return `The other ${String(otherSongCount)} are in your game.`;
+  if (failedSongCount === 1 && hasOtherSongsInGame === false) return null;
   return hasSongsInGame ? SONGS_STAY_TEXT : null;
 }
 

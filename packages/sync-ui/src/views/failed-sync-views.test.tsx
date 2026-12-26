@@ -129,6 +129,9 @@ describe('the head after a sync that went wrong', () => {
     ['no song, our error', { reason: 'our-error', failedSongCount: 10, otherSongCount: null, hasSongsInGame: true }, 'MISSCouldn’t sync 10 songssuperstep had an error. It’s not your internet. Your songs stay in the game.'],
     ['only some songs', { reason: 'our-error', failedSongCount: 4, otherSongCount: 19, hasSongsInGame: true }, 'MISSCouldn’t sync 4 songssuperstep had an error. It’s not your internet. The other 19 are in your game.'],
     ['the computer’s fault', { reason: null, failedSongCount: 4, otherSongCount: 19, hasSongsInGame: true }, 'MISSCouldn’t sync 4 songsThe other 19 are in your game.'],
+    ['one song, by its name', { reason: 'our-error', failedSongCount: 1, failedSongTitle: 'Night Drive', otherSongCount: 1, hasSongsInGame: true }, 'MISSCouldn’t sync Night Drivesuperstep had an error. It’s not your internet. The other one is in your game.'],
+    ['one song while the others stay', { reason: 'no-answer', failedSongCount: 1, failedSongTitle: 'Night Drive', otherSongCount: null, hasSongsInGame: true, hasOtherSongsInGame: true }, 'NO ANSWERCouldn’t sync Night DriveCouldn’t reach superstep. Maybe your internet is off. Your songs stay in the game.'],
+    ['one song, the only one in the game', { reason: 'no-answer', failedSongCount: 1, failedSongTitle: 'Night Drive', otherSongCount: null, hasSongsInGame: true, hasOtherSongsInGame: false }, 'NO ANSWERCouldn’t sync Night DriveCouldn’t reach superstep. Maybe your internet is off.'],
     ['one song and an empty game', { reason: 'no-answer', failedSongCount: 1, otherSongCount: null, hasSongsInGame: false }, 'NO ANSWERCouldn’t sync 1 songCouldn’t reach superstep. Maybe your internet is off.'],
   ])('says it for %s, and never PERFECT!', (_name, failure, text) => {
     const onTryAgain = vi.fn();
@@ -142,9 +145,17 @@ describe('the head after a sync that went wrong', () => {
     const finalPlan = { songPlans: [buildPlan({ librarySongId: 'night', status: 'syncing' }), buildPlan({ librarySongId: 'low', status: 'synced' })], forgetActions: [] };
     const songFailures: SongFailure[] = [NIGHT_FAILED, { ...NIGHT_FAILED, partyListId: 'party', reason: 'our-error' }];
     const record = buildRecord(['night', 'low', 'left-the-library']);
-    expect(buildFinishedSyncView({ finalPlan, songFailures, record, events: [UPDATED] }).failure).toEqual({ reason: 'our-error', failedSongCount: 1, otherSongCount: 2, hasSongsInGame: true });
-    expect(buildFinishedSyncView({ finalPlan, songFailures: [NIGHT_FAILED], record, events: [] }).failure).toEqual({ reason: 'no-answer', failedSongCount: 1, otherSongCount: null, hasSongsInGame: true });
+    expect(buildFinishedSyncView({ finalPlan, songFailures, record, events: [UPDATED] }).failure).toEqual({ reason: 'our-error', failedSongCount: 1, failedSongTitle: null, otherSongCount: 2, hasSongsInGame: true, hasOtherSongsInGame: true });
+    expect(buildFinishedSyncView({ finalPlan, songFailures: [NIGHT_FAILED], record, events: [] }).failure).toMatchObject({ reason: 'no-answer', failedSongCount: 1, otherSongCount: null, hasSongsInGame: true });
     expect(buildFinishedSyncView({ finalPlan, songFailures: [], record, events: [] })).toEqual({ syncedCount: 1, needsYouCount: 1, failure: null });
+  });
+
+  it('knows the name of the only failed song, also of one that is only in a party list', () => {
+    const outcome = { finalPlan: { songPlans: [], forgetActions: [] }, record: buildRecord(['night']), events: [], librarySongs: [NIGHT_DRIVE], partyLists: [{ partyListId: 'party', slug: 'maya', name: 'Maya’s birthday', gameFolderName: 'Party - Maya', endsAt: null, songs: [LOW_TIDE] }] };
+    const lowFailed: SongFailure = { librarySongId: 'low', partyListId: 'party', reason: 'no-answer' };
+    expect(buildFinishedSyncView({ ...outcome, songFailures: [NIGHT_FAILED] }).failure).toMatchObject({ failedSongTitle: 'Night Drive', hasOtherSongsInGame: false });
+    expect(buildFinishedSyncView({ ...outcome, songFailures: [lowFailed] }).failure).toMatchObject({ failedSongTitle: 'Low Tide', hasOtherSongsInGame: true });
+    expect(buildFinishedSyncView({ ...outcome, songFailures: [NIGHT_FAILED, lowFailed] }).failure).toMatchObject({ failedSongCount: 2, failedSongTitle: null });
   });
 });
 

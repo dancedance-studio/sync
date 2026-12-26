@@ -458,26 +458,34 @@ export function getTrayStatus({ isSyncing, isPaused, songPlans, songFailures = [
   return hasLibraryAnswered && songFailures.length === 0 && songPlans.every(isSettledSongPlan) ? 'synced' : 'needs-attention';
 }
 
+/** librarySongs and partyLists name the one song that couldn't sync; without them the head counts it. */
+export type FinishedSyncInput = Pick<SyncOutcome, 'finalPlan' | 'songFailures' | 'record' | 'events'> & Partial<Pick<SyncOutcome, 'librarySongs' | 'partyLists'>>;
+
 /** The head after a sync (JudgmentFlash). A song counts once, also when its copies in party lists couldn't sync either. */
-export function buildFinishedSyncView({ finalPlan, songFailures = [], record, events }: Pick<SyncOutcome, 'finalPlan' | 'songFailures' | 'record' | 'events'>): FinishedSyncView {
+export function buildFinishedSyncView({ finalPlan, songFailures = [], ...outcome }: FinishedSyncInput): FinishedSyncView {
   const { songPlans } = finalPlan;
   return {
     syncedCount: songPlans.filter((songPlan) => songPlan.status === 'synced').length,
     needsYouCount: songPlans.filter((songPlan) => !isSettledSongPlan(songPlan)).length,
-    failure: songFailures.length === 0 ? null : buildFinishedSyncFailureView({ songFailures, record, events }),
+    failure: songFailures.length === 0 ? null : buildFinishedSyncFailureView({ ...outcome, songFailures }),
   };
 }
 
-function buildFinishedSyncFailureView({ songFailures, record, events }: { songFailures: readonly SongFailure[] } & Pick<SyncOutcome, 'record' | 'events'>): FinishedSyncFailureView {
+function buildFinishedSyncFailureView({ songFailures, record, events, librarySongs = [], partyLists }: { songFailures: readonly SongFailure[] } & Omit<FinishedSyncInput, 'finalPlan'>): FinishedSyncFailureView {
   const failedSongIds = new Set(songFailures.map((failure) => failure.librarySongId));
+  const [onlyFailedSongId] = failedSongIds.size === 1 ? failedSongIds : [];
+  const sentSongs = [...librarySongs, ...(partyLists ?? []).flatMap((partyList) => partyList.songs)];
   const songIdsInGame = new Set([...record.installedSongs, ...getPartyFolders(record).flatMap((partyFolder) => partyFolder.installedSongs)].map((song) => song.librarySongId));
+  const otherSongCount = [...songIdsInGame].filter((librarySongId) => !failedSongIds.has(librarySongId)).length;
   const reasons = new Set(songFailures.map((failure) => failure.reason));
   const reason = reasons.has('our-error') ? 'our-error' : reasons.has('no-answer') ? 'no-answer' : null;
   const hasSyncedSome = events.some((event) => event.kind === 'added' || event.kind === 'updated' || event.kind === 'moved');
   return {
     reason,
     failedSongCount: failedSongIds.size,
-    otherSongCount: hasSyncedSome || reason === null ? [...songIdsInGame].filter((librarySongId) => !failedSongIds.has(librarySongId)).length : null,
+    failedSongTitle: sentSongs.find((song) => song.librarySongId === onlyFailedSongId)?.title ?? null,
+    otherSongCount: hasSyncedSome || reason === null ? otherSongCount : null,
     hasSongsInGame: songIdsInGame.size > 0,
+    hasOtherSongsInGame: otherSongCount > 0,
   };
 }

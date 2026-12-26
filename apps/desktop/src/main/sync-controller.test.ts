@@ -367,7 +367,7 @@ describe('a song that couldn’t sync', () => {
     await controller.syncNow();
     await controller.syncNow();
     const state = await controller.getState();
-    expect(state).toMatchObject({ songs: [{ status: 'could-not-sync', note, failure: { reason, isInGame: true } }], trayStatus: 'needs-attention', finishedSync: { failure: { reason, failedSongCount: 1, otherSongCount: null, hasSongsInGame: true } } });
+    expect(state).toMatchObject({ songs: [{ status: 'could-not-sync', note, failure: { reason, isInGame: true } }], trayStatus: 'needs-attention', finishedSync: { failure: { reason, failedSongCount: 1, failedSongTitle: 'Night Drive', otherSongCount: null, hasSongsInGame: true } } });
     expect(state.activity).toMatchObject([{ textBefore: 'Couldn’t sync ', highlightedText: 'Night Drive', details: [{ value: 'The steps from before' }, { value: 'On your next sync' }] }]);
     expect(await readSteps()).toBe(LIBRARY_STEPS);
     await controller.copyActivityDetails();
