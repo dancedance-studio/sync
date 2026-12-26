@@ -27,11 +27,15 @@ export type AudioMatch =
 /** One clear status per song, as the status chips show it. */
 export type SongSyncStatus = 'synced' | 'syncing' | 'needs-audio' | 'different-edit' | 'update-available' | 'you-edited-this' | 'removed-from-library';
 
+/**
+ * seenStepsKey: the folder's steps as the plan saw them, set when they weren't exactly what Sync wrote. An action
+ * replaces, moves or removes only those steps or Sync's own; what the player changed since then stays.
+ */
 export type SyncAction =
   | { kind: 'add'; librarySongId: string; to: SongsPath; chartVersion: string; audio: { sourceId: string; shiftSeconds: number; videoSourceId: string | null } }
-  | { kind: 'update'; librarySongId: string; at: SongsPath; chartVersion: string }
-  | { kind: 'move'; librarySongId: string; from: SongsPath; to: SongsPath }
-  | { kind: 'remove'; librarySongId: string; at: SongsPath }
+  | { kind: 'update'; librarySongId: string; at: SongsPath; chartVersion: string; seenStepsKey?: string }
+  | { kind: 'move'; librarySongId: string; from: SongsPath; to: SongsPath; seenStepsKey?: string }
+  | { kind: 'remove'; librarySongId: string; at: SongsPath; seenStepsKey?: string }
   /** Drops the record of a folder that is gone or no longer ours; touches nothing on disk. */
   | { kind: 'forget'; librarySongId: string };
 
@@ -43,6 +47,8 @@ export interface SongPlan {
   isWaitingForAddon: boolean;
   /** The song left the library and the player chose "Keep", so nothing waits for them (isSettledSongPlan). */
   isKeptInGame?: boolean;
+  /** The steps the player's press was about, when the game has others by now: the press no longer counts (getOpenChoices). */
+  outdatedStepsKey?: string;
 }
 
 export interface SyncPlan {
@@ -90,4 +96,9 @@ export interface PlayerChoices {
   keepInGameSongIds?: ReadonlySet<string>;
   /** For "Update available" when automatic updates are off. */
   updateSongIds: ReadonlySet<string>;
+  /**
+   * The steps (InstalledSongCheck.stepsKey) that were in the game when the player pressed "replace" or "remove", by
+   * song; the press counts for those only. A song without one: runSync takes the steps at the start of the sync.
+   */
+  stepsKeysBySongId?: ReadonlyMap<string, string>;
 }

@@ -168,7 +168,8 @@ letters, or still has letters from another script, the folder is called `Song <v
 `videoId`, else `Generated song <YYYY-MM-DD HHMM>`. When a folder of that name is already there, the artist is added,
 then a number.
 
-Making the same song again replaces the earlier version, in the same folder; files the new version doesn't use are
+Making the same song again replaces the earlier version, in the same folder (unless the player edited its steps: that
+folder then stays, and the new version goes beside it); files the new version doesn't use are
 removed. The same song means the same `videoId`, else the same title and artist (ignoring case and extra spaces),
 whichever generator made it.
 

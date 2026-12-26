@@ -1,13 +1,14 @@
 import { getChartHash } from '../ownership/chart-hash';
-import { checkInstalledSong } from '../ownership/installed-song-check';
+import { checkInstalledSong, type InstalledSongCheck } from '../ownership/installed-song-check';
 import type { InstalledSong } from '../ownership/installed-songs';
 import type { StartedWrite } from '../ownership/started-writes';
+import { getStepsKey } from '../ownership/steps-key';
 import { buildSongFolderMarkerText, SONG_FOLDER_MARKER_FILE_NAME } from '../ownership/song-folder-marker';
 import type { SyncAction } from '../planner/sync-plan-types';
 import type { KnownSong } from '../song-versions/known-song';
 import { buildPlayerSsc } from '../ssc/player-ssc';
 import { SongsFolderError, type SongsFolder } from '../songs-folder/songs-folder';
-import { buildSongsPath, type SongsPath } from '../songs-folder/songs-path';
+import { buildSongsPath, getNameKey, type SongsPath } from '../songs-folder/songs-path';
 import { SongWriteError, toSongWriteError } from './song-write-error';
 
 /** The music keeps one plain name in every song folder, so it never needs escaping inside the song file. */
@@ -43,6 +44,13 @@ export interface SongWriterDependencies {
 
 type AddAction = Extract<SyncAction, { kind: 'add' }>;
 type UpdateAction = Extract<SyncAction, { kind: 'update' }>;
+
+/** seenStepsKey: the steps the plan was made for, when they weren't as Sync wrote them (SyncAction). */
+interface PlannedChange {
+  songsFolder: SongsFolder;
+  installedSong: InstalledSong;
+  seenStepsKey: string | undefined;
+}
 
 /**
  * Everything is written into a hidden folder next to the target and renamed into place last, so the game never sees a
@@ -84,15 +92,17 @@ export function getTemporaryFolderPath({ groupName, installId }: { groupName: st
 /** New steps for an installed song: same music, same shift; the old song file is swapped for the new one last. */
 export async function updateSong({ dependencies, action, installedSong }: { dependencies: SongWriterDependencies; action: UpdateAction; installedSong: InstalledSong }): Promise<InstalledSong> {
   const { songsFolder } = dependencies;
-  await assertStillOurs({ songsFolder, installedSong });
+  const change: PlannedChange = { songsFolder, installedSong, seenStepsKey: action.seenStepsKey };
+  await checkStepsMayChange(change);
   try {
     const files = await fetchFiles({ dependencies, librarySongId: action.librarySongId, chartVersion: action.chartVersion });
-    const sscFileName = `${action.at.at(-1) ?? 'song'}.ssc`;
+    // The download can take long, and nothing of a song that changed meanwhile is written, not even its pictures.
+    const sscFileName = getUpdatedSscFileName({ action, check: await checkStepsMayChange(change) });
     const sscText = buildPlayerSsc({ sscText: files.sscText, musicFileName: installedSong.music.fileName, shiftSeconds: installedSong.music.shiftSeconds, videoFileName: installedSong.music.videoFileName ?? null });
     const updatedSong: InstalledSong = { ...installedSong, chartVersion: action.chartVersion, chartHashesByFileName: { [sscFileName]: getChartHash(sscText) } };
     await writeImages({ songsFolder, folder: action.at, files });
     await dependencies.onWriteStart?.({ installId: installedSong.installId, groupName: action.at[0] ?? '', installedSong: updatedSong, partyFolder: null });
-    await replaceText({ songsFolder, path: [...action.at, sscFileName], text: sscText });
+    await replaceSteps({ change, path: [...action.at, sscFileName], text: sscText });
     await removeOldChartFiles({ songsFolder, installedSong, keptFileName: sscFileName });
     return updatedSong;
   } catch (error) {
@@ -100,9 +110,16 @@ export async function updateSong({ dependencies, action, installedSong }: { depe
   }
 }
 
-export async function moveSong({ dependencies, installedSong, to }: { dependencies: SongWriterDependencies; installedSong: InstalledSong; to: SongsPath }): Promise<InstalledSong> {
+/** The steps are named after their folder, unless the player has steps of their own under that name. */
+function getUpdatedSscFileName({ action, check }: { action: UpdateAction; check: InstalledSongCheck }): string {
+  const sscFileName = `${action.at.at(-1) ?? 'song'}.ssc`;
+  const isNameTaken = (check.addedFileNames ?? []).some((fileName) => getNameKey(fileName) === getNameKey(sscFileName));
+  return isNameTaken ? (Object.keys(check.installedSong.chartHashesByFileName)[0] ?? sscFileName) : sscFileName;
+}
+
+export async function moveSong({ dependencies, installedSong, to, seenStepsKey }: { dependencies: SongWriterDependencies; installedSong: InstalledSong; to: SongsPath; seenStepsKey?: string }): Promise<InstalledSong> {
   const { songsFolder } = dependencies;
-  await assertStillOurs({ songsFolder, installedSong });
+  await checkStepsMayChange({ songsFolder, installedSong, seenStepsKey });
   const movedSong: InstalledSong = { ...installedSong, folderPath: to };
   try {
     await dependencies.onWriteStart?.({ installId: installedSong.installId, groupName: to[0] ?? '', installedSong: movedSong, partyFolder: null });
@@ -113,8 +130,8 @@ export async function moveSong({ dependencies, installedSong, to }: { dependenci
   }
 }
 
-export async function removeSong({ songsFolder, installedSong }: { songsFolder: SongsFolder; installedSong: InstalledSong }): Promise<void> {
-  await assertStillOurs({ songsFolder, installedSong });
+export async function removeSong({ songsFolder, installedSong, seenStepsKey }: { songsFolder: SongsFolder; installedSong: InstalledSong; seenStepsKey?: string }): Promise<void> {
+  await checkStepsMayChange({ songsFolder, installedSong, seenStepsKey });
   try {
     await songsFolder.removeFolder(installedSong.folderPath);
   } catch (error) {
@@ -122,10 +139,14 @@ export async function removeSong({ songsFolder, installedSong }: { songsFolder: 
   }
 }
 
-/** The plan was made a moment ago; the player may have replaced the folder since. Checked again before every change. */
-async function assertStillOurs({ songsFolder, installedSong }: { songsFolder: SongsFolder; installedSong: InstalledSong }): Promise<void> {
+/**
+ * Asked right before every change. The plan can be minutes old by then, so only the steps it was made for may go, or
+ * the ones Sync wrote itself; anything else is a newer edit of the player.
+ */
+async function checkStepsMayChange({ songsFolder, installedSong, seenStepsKey }: PlannedChange): Promise<InstalledSongCheck> {
   const check = await checkInstalledSong({ songsFolder, installedSong });
-  if (check.state === 'intact' || check.state === 'edited') return;
+  const isStepsKeyExpected = check.stepsKey === getStepsKey(installedSong.chartHashesByFileName) || check.stepsKey === seenStepsKey;
+  if (check.stepsKey !== undefined && isStepsKeyExpected) return check;
   throw new SongWriteError({ failure: 'not-ours', message: `${installedSong.folderPath.join(' / ')} changed while syncing, so Sync left it alone. Sync again to see what to do.` });
 }
 
@@ -147,10 +168,18 @@ async function writeImages({ songsFolder, folder, files }: { songsFolder: SongsF
 }
 
 /** Written beside the old file first, so a full disk leaves the old song file as it was. */
-async function replaceText({ songsFolder, path, text }: { songsFolder: SongsFolder; path: SongsPath; text: string }): Promise<void> {
+async function replaceSteps({ change, path, text }: { change: PlannedChange; path: SongsPath; text: string }): Promise<void> {
+  const { songsFolder } = change;
   const newPath = [...path.slice(0, -1), `${path.at(-1) ?? ''}${NEW_FILE_SUFFIX}`];
   await songsFolder.writeText({ path: newPath, text });
-  await songsFolder.removeFile(path);
+  try {
+    await checkStepsMayChange(change);
+    await songsFolder.removeFile(path);
+  } catch (error) {
+    // Left there, the next sync could take the new file for an update that was cut off, and finish it. Why the old steps stay matters more.
+    await songsFolder.removeFile(newPath).catch(() => undefined);
+    throw error;
+  }
   await songsFolder.rename({ from: newPath, to: path });
 }
 

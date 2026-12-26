@@ -220,6 +220,35 @@ describe('writeGeneratedSong', () => {
     expect(getGeneratedSongs(game.record)).toMatchObject([{ folderPath: [GROUP, 'Pulse Garden (Kairo Lights)'] }]);
   });
 
+  it('never replaces steps the player edited: the new version goes beside them', async () => {
+    const game = new GeneratedSongGame();
+    await game.write();
+    await game.songsFolder.writeText({ path: [GROUP, 'Pulse Garden', 'Pulse Garden.ssc'], text: 'the player’s own steps' });
+    expect(await game.write()).toMatchObject({ kind: 'written', wasReplaced: false });
+    expect(await game.readSongText('Pulse Garden')).toBe('the player’s own steps');
+    expect((await game.songsFolder.listEntries([GROUP])).map((entry) => entry.name).sort()).toEqual(['Pulse Garden', 'Pulse Garden (Kairo Lights)']);
+  });
+
+  it('never replaces steps the player edited while the new version was being written', async () => {
+    const game = new GeneratedSongGame();
+    await game.write();
+    const copyMusic = game.songsFolder.copyMusic.bind(game.songsFolder);
+    game.songsFolder.copyMusic = async (options) => {
+      await game.songsFolder.writeText({ path: [GROUP, 'Pulse Garden', 'Pulse Garden.ssc'], text: 'the player’s own steps' });
+      return copyMusic(options);
+    };
+    await game.write();
+    expect(await game.readSongText('Pulse Garden')).toBe('the player’s own steps');
+    expect((await game.songsFolder.listEntries([GROUP])).map((entry) => entry.name).sort()).toEqual(['Pulse Garden', 'Pulse Garden (Kairo Lights)']);
+  });
+
+  it('never replaces a version from before Sync kept what it wrote, as nobody can tell whether it was edited', async () => {
+    const game = new GeneratedSongGame();
+    await game.write();
+    game.record = { ...game.record, generatedSongs: getGeneratedSongs(game.record).map((song) => ({ ...song, chartHashesByFileName: undefined })) };
+    expect(await game.write()).toMatchObject({ wasReplaced: false });
+  });
+
   it('keeps the old version and leaves no hidden folder when the new one can’t be written', async () => {
     const game = new GeneratedSongGame();
     await game.write();

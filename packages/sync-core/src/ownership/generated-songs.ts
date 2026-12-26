@@ -23,6 +23,8 @@ export interface GeneratedSong {
   /** The addon that found the music and the link the player typed; null or missing for the player's own files. */
   source?: SongMusicSource | null;
   generatedAt: string;
+  /** What the steps were when Sync wrote them; missing for songs written before Sync kept it. */
+  chartHashesByFileName?: Readonly<Record<string, string>>;
 }
 
 /** Records written before generators have no list of generated songs. */

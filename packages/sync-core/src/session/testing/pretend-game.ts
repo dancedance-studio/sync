@@ -2,6 +2,7 @@ import type { AudioFingerprint } from '../../audio-matching/audio-match';
 import type { LibrarySongDetails, SyncPartyList } from '../../dancedance-api/dancedance-api-types';
 import type { HttpClient } from '../../network/http-client';
 import { buildEmptyInstalledSongsRecord, type InstalledSongsRecord } from '../../ownership/installed-songs';
+import type { FolderLayout } from '../../layout/folder-layout';
 import type { PlayerChoices } from '../../planner/sync-plan-types';
 import { MemorySongsFolder } from '../../songs-folder/memory-songs-folder';
 import type { SongsPath } from '../../songs-folder/songs-path';
@@ -58,6 +59,7 @@ export class PretendGame {
   readonly library = new PretendLibrary();
   record: InstalledSongsRecord = buildEmptyInstalledSongsRecord();
   choices: PlayerChoices = { replaceEditedSongIds: new Set(), removeFromGameSongIds: new Set(), updateSongIds: new Set() };
+  layout: FolderLayout = 'one-group';
   private idCount = 0;
 
   async sync(portOverrides: Partial<SyncPorts> = {}): Promise<SyncOutcome> {
@@ -85,6 +87,6 @@ export class PretendGame {
   private buildSettings(): SyncSettings {
     const songIds = [...this.library.songs, ...this.library.partyLists.flatMap((partyList) => partyList.songs)].map((song) => song.librarySongId);
     for (const songId of songIds) this.songsFolder.addMusicSource({ sourceId: `music:${songId}`, bytes: new Uint8Array([79, 103, 103, 83]) });
-    return { layout: 'one-group', shouldUpdateAutomatically: true, choices: this.choices, pickedSourceIdsBySongId: new Map(songIds.map((songId) => [songId, `music:${songId}`])), musicIndex: null, addons: [] };
+    return { layout: this.layout, shouldUpdateAutomatically: true, choices: this.choices, pickedSourceIdsBySongId: new Map(songIds.map((songId) => [songId, `music:${songId}`])), musicIndex: null, addons: [] };
   }
 }

@@ -2,6 +2,7 @@ import { getSongFolderPaths, getTargetFolderPaths, type FolderLayout } from '../
 import { getPartyFolderBaseName, getPartyFolderNames } from '../layout/party-folder-names';
 import type { InstalledSongCheck } from '../ownership/installed-song-check';
 import type { InstalledSongsRecord } from '../ownership/installed-songs';
+import { getStepsKey } from '../ownership/steps-key';
 import { getPartyFolders, type PartyFolder, type PartyFolderCheck } from '../ownership/party-folders';
 import { getNameKey, isSamePath, type SongsPath } from '../songs-folder/songs-path';
 import type { AudioMatch, PartyFolderPlan, PartyListToSync, PlayerChoices, SongPlan, SyncAction, SyncPlan, LibrarySong } from './sync-plan-types';
@@ -65,8 +66,10 @@ function planLibrarySong({ song, check, target, input }: { song: LibrarySong; ch
     return planNewSong({ song, target, match: input.audioMatchesBySongId.get(song.librarySongId), forgetActions });
   }
   // Only a copy that is edited now: once the edits are replaced the song is synced, and later edits are asked about again.
-  const isReplacingEdits = check.state === 'edited' && input.choices.replaceEditedSongIds.has(song.librarySongId);
-  if (check.state === 'edited' && !isReplacingEdits) return planEditedSong({ song, check, target });
+  const isReplacingWanted = check.state === 'edited' && input.choices.replaceEditedSongIds.has(song.librarySongId);
+  const outdatedPress = isReplacingWanted ? getOutdatedPress({ check, choices: input.choices }) : {};
+  const isReplacingEdits = isReplacingWanted && outdatedPress.outdatedStepsKey === undefined;
+  if (check.state === 'edited' && !isReplacingEdits) return { ...planEditedSong({ song, check, target }), ...outdatedPress };
   return planInstalledSong({ song, check, target, isUpdateWanted: isReplacingEdits || input.shouldUpdateAutomatically || input.choices.updateSongIds.has(song.librarySongId), isReplacingEdits });
 }
 
@@ -82,7 +85,7 @@ function planNewSong({ song, target, match, forgetActions }: { song: LibrarySong
 
 /** The player's edits stay: the song can still move with a layout change (its files move untouched), never update. */
 function planEditedSong({ song, check, target }: { song: LibrarySong; check: InstalledSongCheck; target: SongsPath }): SongPlan {
-  const actions = getMoveActions({ librarySongId: song.librarySongId, from: check.installedSong.folderPath, to: target });
+  const actions = getMoveActions({ check, to: target });
   return { librarySongId: song.librarySongId, status: actions.length > 0 ? 'syncing' : 'you-edited-this', actions, isWaitingForAddon: false };
 }
 
@@ -91,8 +94,8 @@ function planInstalledSong(options: { song: LibrarySong; check: InstalledSongChe
   const librarySongId = song.librarySongId;
   const hasNewSteps = check.installedSong.chartVersion !== song.chartVersion;
   const shouldUpdate = options.isReplacingEdits || (hasNewSteps && options.isUpdateWanted);
-  const updateActions: SyncAction[] = shouldUpdate ? [{ kind: 'update', librarySongId, at: target, chartVersion: song.chartVersion }] : [];
-  const actions = [...getMoveActions({ librarySongId, from: check.installedSong.folderPath, to: target }), ...updateActions];
+  const updateActions: SyncAction[] = shouldUpdate ? [{ kind: 'update', librarySongId, at: target, chartVersion: song.chartVersion, ...getSeenSteps(check) }] : [];
+  const actions = [...getMoveActions({ check, to: target }), ...updateActions];
   if (actions.length > 0) return { librarySongId, status: 'syncing', actions, isWaitingForAddon: false };
   return { librarySongId, status: hasNewSteps ? 'update-available' : 'synced', actions, isWaitingForAddon: false };
 }
@@ -101,8 +104,20 @@ function planInstalledSong(options: { song: LibrarySong; check: InstalledSongChe
 function planSongLeftTheLibrary({ check, choices }: { check: InstalledSongCheck; choices: PlayerChoices }): SongPlan {
   const { librarySongId, folderPath } = check.installedSong;
   const isKeptInGame = choices.keepInGameSongIds?.has(librarySongId) === true;
-  if (!choices.removeFromGameSongIds.has(librarySongId)) return { librarySongId, status: 'removed-from-library', actions: [], isWaitingForAddon: false, ...(isKeptInGame ? { isKeptInGame } : {}) };
-  return { librarySongId, status: 'syncing', actions: [{ kind: 'remove', librarySongId, at: folderPath }], isWaitingForAddon: false };
+  const isRemovalWanted = choices.removeFromGameSongIds.has(librarySongId);
+  const outdatedPress = isRemovalWanted ? getOutdatedPress({ check, choices }) : {};
+  if (!isRemovalWanted || outdatedPress.outdatedStepsKey !== undefined) return { librarySongId, status: 'removed-from-library', actions: [], isWaitingForAddon: false, ...(isKeptInGame ? { isKeptInGame } : {}), ...outdatedPress };
+  return { librarySongId, status: 'syncing', actions: [{ kind: 'remove', librarySongId, at: folderPath, ...getSeenSteps(check) }], isWaitingForAddon: false };
+}
+
+/** A press is about the steps the player had then. Other steps by now are a newer edit, so the row asks again. */
+function getOutdatedPress({ check, choices }: { check: InstalledSongCheck; choices: PlayerChoices }): Pick<SongPlan, 'outdatedStepsKey'> {
+  const pressedStepsKey = choices.stepsKeysBySongId?.get(check.installedSong.librarySongId);
+  return pressedStepsKey === undefined || pressedStepsKey === check.stepsKey ? {} : { outdatedStepsKey: pressedStepsKey };
+}
+
+function getSeenSteps({ installedSong, stepsKey }: InstalledSongCheck): { seenStepsKey?: string } {
+  return stepsKey === undefined || stepsKey === getStepsKey(installedSong.chartHashesByFileName) ? {} : { seenStepsKey: stepsKey };
 }
 
 function buildPartyFolderPlans({ input, partyLists, partyFolderNamesById }: { input: SyncPlanInput; partyLists: readonly PartyListToSync[]; partyFolderNamesById: ReadonlyMap<string, string> }): PartyFolderPlan[] {
@@ -170,10 +185,10 @@ function planGonePartyFolder({ partyFolder, checks }: { partyFolder: PartyFolder
   };
 }
 
-/** A copy goes with its list. One the player edited stays in the game as theirs: Sync never deletes the player's edits. */
+/** A copy goes with its list. One the player edited or added steps to stays in the game as theirs: Sync never deletes those unasked. */
 function planCopyLeftTheList(check: InstalledSongCheck): SongPlan {
   const { librarySongId, folderPath } = check.installedSong;
-  if (check.state === 'edited') return { librarySongId, status: 'you-edited-this', actions: [buildForgetAction(check)], isWaitingForAddon: false };
+  if (check.state === 'edited' || (check.addedFileNames ?? []).length > 0) return { librarySongId, status: 'you-edited-this', actions: [buildForgetAction(check)], isWaitingForAddon: false };
   return { librarySongId, status: 'syncing', actions: [{ kind: 'remove', librarySongId, at: folderPath }], isWaitingForAddon: false };
 }
 
@@ -187,8 +202,9 @@ function getSongsOnce(songs: readonly LibrarySong[]): LibrarySong[] {
   });
 }
 
-function getMoveActions({ librarySongId, from, to }: { librarySongId: string; from: SongsPath; to: SongsPath }): SyncAction[] {
-  return isSamePath({ first: from, second: to }) ? [] : [{ kind: 'move', librarySongId, from, to }];
+function getMoveActions({ check, to }: { check: InstalledSongCheck; to: SongsPath }): SyncAction[] {
+  const { librarySongId, folderPath } = check.installedSong;
+  return isSamePath({ first: folderPath, second: to }) ? [] : [{ kind: 'move', librarySongId, from: folderPath, to, ...getSeenSteps(check) }];
 }
 
 function buildForgetAction(check: InstalledSongCheck): SyncAction {
