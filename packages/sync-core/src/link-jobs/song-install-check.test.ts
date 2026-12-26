@@ -50,6 +50,12 @@ describe('checkSongInstall', () => {
     expect(await checkSongInstall({ songsFolder: new MemorySongsFolder(), outcome, librarySongId: 'song_42' })).toEqual({ kind: 'waiting-for-addon', reason: 'Your link addon is still getting the music. Try again in a few minutes.' });
   });
 
+  it('never sends the website the name of a drive', async () => {
+    const failedWrite: ActivityEvent = { librarySongId: 'song_42', kind: 'failed', at: '2026-11-21T10:00:00.000Z', folderPath: NIGHT_DRIVE_FOLDER, failure: 'disk-full', message: 'Your disk is full. Free up space on C:, then try again.' };
+    const check = await checkSongInstall({ songsFolder: new MemorySongsFolder(), outcome: buildOutcome({ songPlans: [buildSongPlan({ status: 'syncing' })], events: [failedWrite] }), librarySongId: 'song_42' });
+    expect(check).toEqual({ kind: 'failed', reason: 'Your disk is full. Free up some space, then sync again. Nothing was half-written.' });
+  });
+
   it('says why for another version of the song, a write that failed, and a song not in the library list', async () => {
     const songsFolder = new MemorySongsFolder();
     expect(await checkSongInstall({ songsFolder, outcome: buildOutcome({ songPlans: [buildSongPlan({ status: 'different-edit' })] }), librarySongId: 'song_42' })).toEqual({ kind: 'failed', reason: 'The music Sync found is a different version of this song, so the steps wouldn’t line up.' });

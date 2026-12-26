@@ -61,12 +61,18 @@ describe('a song that couldn’t sync', () => {
     expect(outcome.events).toMatchObject([{ librarySongId: 'song_new', kind: 'failed', reason: 'our-error', isInGame: false, song: { title: 'Low Tide' } }]);
   });
 
-  it('has no reason when the fault isn’t superstep’s answer', async () => {
+  it.each([
+    ['disk-full', { failure: 'disk-full', driveName: 'C:' }, 'Your disk is full. Free up space on C:, then try again.'],
+    ['disk-full', { failure: 'disk-full' }, 'Your disk is full. Free up some space, then try again.'],
+    ['file-in-use', { failure: 'locked' }, 'Your game or another program is using this song. Close it, then try again.'],
+    ['other', { failure: 'no-permission' }, 'Sync isn’t allowed to change your Songs folder any more. Reconnect your game, then sync again.'],
+  ] as const)('says %s for the computer’s own trouble %j, never superstep’s answer', async (reason, folderFailure, message) => {
     const game = await buildGameWithUpdate();
-    game.songsFolder.writeText = () => Promise.reject(new SongsFolderError({ failure: 'disk-full', message: 'ENOSPC' }));
+    game.songsFolder.writeText = () => Promise.reject(new SongsFolderError({ ...folderFailure, message: 'A raw error.' }));
     const outcome = await game.sync();
-    expect(outcome.songFailures).toEqual([{ librarySongId: SONG_ID, partyListId: null, reason: 'other' }]);
-    expect(getFailedEvents(outcome)).toEqual([{ librarySongId: SONG_ID, reason: undefined, isInGame: undefined, message: 'Your disk is full. Free up some space, then sync again. Nothing was half-written.' }]);
+    expect(outcome.songFailures).toEqual([{ librarySongId: SONG_ID, partyListId: null, reason }]);
+    expect(outcome.finalPlan.songPlans.map((songPlan) => songPlan.status)).toEqual(['syncing', 'synced']);
+    expect(getFailedEvents(outcome)).toEqual([{ librarySongId: SONG_ID, reason: undefined, isInGame: undefined, message }]);
   });
 
   it('blames neither the internet nor superstep when the computer is signed out in the middle', async () => {

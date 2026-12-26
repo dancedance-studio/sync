@@ -115,6 +115,7 @@ import { findMusicByName, type SiteNameFindPorts } from './site-name-finds';
 import { findSongSearchMusic, searchSongWithAddons } from './site-song-searches';
 import { installSongForSite, type SiteSongInstallResult } from './site-song-installs';
 import { checkVideoForSite, type AddonWait, type SiteVideoCheckAnswer } from './site-video-checks';
+import { withSongsInUseExplained } from './songs-in-use';
 import { getStartWithWindowsChangeOrNull, type StartWithWindows } from './start-with-windows';
 import { getSupportErrorText } from './support-log-error';
 import type { MakeSongLink } from './sync-link';
@@ -787,7 +788,7 @@ export class SyncController implements Omit<DesktopSyncBridge, 'onState'> {
   }
 
   private async runOneSync(): Promise<void> {
-    const outcome = await runSync({ ports: this.buildPorts(), settings: this.buildSyncSettings(), onPhase: (phase) => {
+    const syncedOutcome = await runSync({ ports: this.buildPorts(), settings: this.buildSyncSettings(), onPhase: (phase) => {
       if (phase.kind !== 'reading-library') this.libraryFaultReason = null;
       this.syncRun = phase.kind === 'reading-library'
         ? { currentSongNumber: 0, totalSongCount: 0, currentStepText: 'Reading your library…' }
@@ -796,6 +797,7 @@ export class SyncController implements Omit<DesktopSyncBridge, 'onState'> {
           : { currentSongNumber: phase.progress.doneSongCount, totalSongCount: phase.progress.totalSongCount, currentStepText: 'Writing to your game' };
       this.publish();
     } });
+    const outcome = await withSongsInUseExplained({ outcome: syncedOutcome, isGameRunning: () => this.options.services.isGameRunning() });
     this.libraryFaultReason = null;
     this.lastOutcome = outcome;
     this.record = outcome.record;

@@ -7,9 +7,9 @@ export const SONGS_STAY_TEXT = 'Your songs stay in the game.';
 /** Only true where Sync runs in the background and the player didn't pause it. */
 export const TRYING_BY_ITSELF_TEXT = 'We try again by ourselves.';
 
-const SONG_FAILURE_NOTES: Readonly<Record<SongFailureReason, string | null>> = { 'no-answer': 'No connection', 'our-error': 'Our error', 'other': null };
+const SONG_FAILURE_NOTES: Readonly<Record<SongFailureReason, string | null>> = { 'no-answer': 'No connection', 'our-error': 'Our error', 'disk-full': 'Disk is full', 'file-in-use': 'File is in use', 'game-open': 'Game is open', 'other': null };
 
-/** The second line of a "Couldn’t sync" row; null for a problem of the computer itself, which the Activity explains. */
+/** The second line of a "Couldn’t sync" row; null for a problem that only the Activity explains. */
 export function getSongFailureNoteOrNull(reason: SongFailureReason): string | null {
   return SONG_FAILURE_NOTES[reason];
 }

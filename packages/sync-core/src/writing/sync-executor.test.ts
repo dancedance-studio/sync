@@ -111,13 +111,13 @@ describe('carryOutSyncPlan', () => {
     expect(game.songsFolder.readBytes(oldBanner.path)).toEqual(BANNER_BYTES);
   });
 
-  it('says to close StepMania when the game holds the folder, and keeps the old steps', async () => {
+  it('says to close what holds the folder, and keeps the old steps', async () => {
     const game = new SyncedGame();
     await game.sync({ librarySongs: [CHEAP_THRILLS] });
     game.songsFolder.lock(['superstep', 'Cheap Thrills', 'Cheap Thrills.ssc']);
     const result = await game.sync({ librarySongs: [{ ...CHEAP_THRILLS, chartVersion: 'v2' }] });
     expect(result.events).toMatchObject([{ kind: 'failed', failure: 'locked' }]);
-    expect(result.events[0]?.message).toContain('Close StepMania');
+    expect(result.events[0]?.message).toBe('Your game or another program is using this song. Close it, then try again.');
     expect(findInstalledSong({ record: game.record, librarySongId: 'a' })?.chartVersion).toBe('v1');
   });
 

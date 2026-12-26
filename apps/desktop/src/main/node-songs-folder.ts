@@ -172,9 +172,22 @@ export class NodeSongsFolder implements SongsFolder {
     try {
       await operation();
     } catch (error) {
-      throw toSongsFolderError(error);
+      const folderError = toSongsFolderError(error);
+      if (folderError.failure !== 'disk-full') throw folderError;
+      throw new SongsFolderError({ failure: 'disk-full', message: folderError.message, driveName: await this.getDriveNameOrNull() });
     }
   }
+
+  /** The real place counts: the Songs folder can be a link to another drive, or a drive letter can stand for a network folder. */
+  private async getDriveNameOrNull(): Promise<string | null> {
+    return getDriveNameOrNull(await realpath(this.rootFolder).catch(() => this.rootFolder));
+  }
+}
+
+/** "C:" for a folder on a drive of this computer; null for a network folder, and on systems without drive letters. */
+export function getDriveNameOrNull(folderPath: string): string | null {
+  const [driveName] = /^[a-z]:/i.exec(path.win32.parse(folderPath).root) ?? [];
+  return driveName?.toUpperCase() ?? null;
 }
 
 export function toSongsFolderError(error: unknown): SongsFolderError {

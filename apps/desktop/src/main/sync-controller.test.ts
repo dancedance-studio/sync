@@ -2,9 +2,10 @@ import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promis
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { buildSongFolderMarkerText, getChartHash, getStepsKey, SONG_FOLDER_MARKER_FILE_NAME, type InstalledSong, type InstalledSongsRecord, type SongsPath, type StartedWrite } from '@dancedance/sync-core';
+import { buildSongFolderMarkerText, getChartHash, getStepsKey, SONG_FOLDER_MARKER_FILE_NAME, SongsFolderError, type InstalledSong, type InstalledSongsRecord, type SongsPath, type StartedWrite } from '@dancedance/sync-core';
 import { buildDefaultSettings, type DesktopSettings } from './desktop-settings';
 import type { DesktopSyncState } from '../shared/bridge-types';
+import { NodeSongsFolder } from './node-songs-folder';
 import { SyncController, type SyncControllerOptions } from './sync-controller';
 
 vi.mock('electron', () => ({}));
@@ -50,6 +51,7 @@ beforeEach(async () => {
 
 afterEach(async () => {
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
   await rm(workFolder, { recursive: true, force: true });
 });
 
@@ -375,6 +377,20 @@ describe('a song that couldn’t sync', () => {
     await controller.runSongAction({ librarySongId: SONG_ID, action: 'sync' });
     expect(states.some((published) => published.syncRun && published.songs[0]?.status === 'syncing')).toBe(true);
     expect(await controller.getState()).toMatchObject({ songs: [{ status: 'synced' }], trayStatus: 'synced', finishedSync: { failure: null } });
+  });
+
+  it.each([
+    ['the game, which started in the middle of the sync', true, 'Game is open', 'StepMania is open. Close it, then try again.'],
+    ['another program', false, 'File is in use', 'Another program is using this song. Close it, then try again.'],
+  ])('says that its file is in use by %s', async (_name, doesGameStart, note, summaryText) => {
+    librarySongs = [UPDATED_SONG];
+    vi.spyOn(NodeSongsFolder.prototype, 'writeText').mockImplementation(() => {
+      isGameRunning = doesGameStart;
+      return Promise.reject(new SongsFolderError({ failure: 'locked', message: 'EBUSY' }));
+    });
+    const controller = await startController();
+    await controller.syncNow();
+    expect(await controller.getState()).toMatchObject({ songs: [{ status: 'could-not-sync', note }], activity: [{ highlightedText: 'Night Drive', summaryText }], trayStatus: 'needs-attention' });
   });
 
   it('opens an Activity an older Sync saved, and settings without the new places', async () => {

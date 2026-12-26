@@ -44,9 +44,9 @@ describe('the row of a song that couldn’t sync', () => {
     expect(buildSongRows(buildInput({ isSyncing: true })).map((row) => [row.status, row.note])).toEqual([['syncing', null], ['syncing', null]]);
   });
 
-  it('has no second line when the computer was the reason', () => {
-    const [row] = buildSongRows(buildInput({ songFailures: [{ librarySongId: 'night', partyListId: null, reason: 'other' }] }));
-    expect([row?.status, row?.note]).toEqual(['could-not-sync', null]);
+  it.each([['disk-full', 'Disk is full'], ['file-in-use', 'File is in use'], ['game-open', 'Game is open'], ['other', null]] as const)('says %s of the computer itself in a few words, or nothing: %s', (reason, note) => {
+    const [row] = buildSongRows(buildInput({ songFailures: [{ librarySongId: 'night', partyListId: null, reason }] }));
+    expect([row?.status, row?.note]).toEqual(['could-not-sync', note]);
   });
 
   it('isn’t the row’s own failure when only a party list’s copy failed', () => {
