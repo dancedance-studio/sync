@@ -5,7 +5,8 @@ import { buildPartyFolderSongsRecord, withPartyFolder } from '../ownership/party
 import { getStartedWrites, withStartedWrites, type StartedWrite } from '../ownership/started-writes';
 import { SongsFolderError, type SongsFolder } from '../songs-folder/songs-folder';
 import { getNameKey } from '../songs-folder/songs-path';
-import { getTemporaryFolderPath, NEW_FILE_SUFFIX } from './song-writer';
+import { finishReplacingPictures, NEW_FILE_SUFFIX } from './replaced-pictures';
+import { getTemporaryFolderPath } from './song-writer';
 
 interface RecoveryOptions {
   songsFolder: SongsFolder;
@@ -26,6 +27,7 @@ export async function recoverInterruptedWrites({ record, ...options }: RecoveryO
   const openWrites: StartedWrite[] = [];
   for (const startedWrite of getStartedWrites(record)) {
     if (startedWrite.installedSong) currentRecord = await withSongInPlace({ options, record: currentRecord, startedWrite, installedSong: startedWrite.installedSong });
+    if (startedWrite.installedSong && options.isOnlySync) await finishPicturesOf({ songsFolder: options.songsFolder, installedSong: startedWrite.installedSong });
     if (!(await hasTemporaryFolder({ songsFolder: options.songsFolder, startedWrite }))) continue;
     // Songs only go into groups that are Sync's or didn't exist yet, so the hidden folder's group is Sync's too.
     currentRecord = withOwnedGroup({ record: currentRecord, groupName: startedWrite.groupName });
@@ -64,6 +66,13 @@ async function finishReplacingSteps({ songsFolder, installedSong }: { songsFolde
     // A rename never replaces a file, so steps that are still there stay as they are.
     await songsFolder.rename({ from: newPath, to: [...installedSong.folderPath, fileName] }).catch(ignoreFolderError);
   }
+}
+
+/** Also for a song that gets no update now (the player edited its steps since), so its picture isn't missing until one comes. */
+async function finishPicturesOf({ songsFolder, installedSong }: { songsFolder: SongsFolder; installedSong: InstalledSong }): Promise<void> {
+  const { state } = await checkInstalledSong({ songsFolder, installedSong });
+  if (state === 'missing' || state === 'not-ours') return;
+  await finishReplacingPictures({ songsFolder, folder: installedSong.folderPath }).catch(ignoreFolderError);
 }
 
 async function hasTemporaryFolder({ songsFolder, startedWrite }: { songsFolder: SongsFolder; startedWrite: StartedWrite }): Promise<boolean> {

@@ -96,6 +96,19 @@ describe('carryOutSyncPlan', () => {
     expect(findInstalledSong({ record: game.record, librarySongId: 'a' })?.chartVersion).toBe('v2');
   });
 
+  it('leaves the old steps as they were, and nothing beside them, when the new ones don’t fit on the disk', async () => {
+    const game = new SyncedGame();
+    await game.sync({ librarySongs: [CHEAP_THRILLS] });
+    const folder = ['superstep', 'Cheap Thrills'];
+    const oldSteps = await game.songsFolder.readText([...folder, 'Cheap Thrills.ssc']);
+    const oldEntries = await game.songsFolder.listEntries(folder);
+    game.songsFolder.failWritesAfter({ count: 0, failure: 'disk-full' });
+    const result = await game.sync({ librarySongs: [{ ...CHEAP_THRILLS, chartVersion: 'v2' }] });
+    expect(result.events).toMatchObject([{ kind: 'failed', failure: 'disk-full' }]);
+    expect(await game.songsFolder.listEntries(folder)).toEqual(oldEntries);
+    expect(await game.songsFolder.readText([...folder, 'Cheap Thrills.ssc'])).toBe(oldSteps);
+  });
+
   it('writes only the pictures that changed when it updates a song', async () => {
     const game = new SyncedGame();
     await game.sync({ librarySongs: [CHEAP_THRILLS] });

@@ -29,6 +29,7 @@ export * from './audio-matching/audio-match';
 export * from './ssc/player-ssc';
 export * from './writing/song-write-error';
 export * from './writing/song-writer';
+export { NEW_FILE_SUFFIX } from './writing/replaced-pictures';
 export * from './writing/sync-executor';
 export * from './writing/interrupted-writes';
 export * from './network/http-client';

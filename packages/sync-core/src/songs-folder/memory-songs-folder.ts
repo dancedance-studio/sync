@@ -120,7 +120,7 @@ export class MemorySongsFolder implements SongsFolder {
     this.musicBytesBySourceId.set(sourceId, bytes);
   }
 
-  /** Test helper: the next `count` writes work, then every write fails. */
+  /** Test helper: the next `count` writes work, then every write fails; on a full disk half of the file stays there. */
   failWritesAfter({ count, failure }: { count: number; failure: SongsFolderFailure }): void {
     this.writesBeforeFailure = { count, failure };
   }
@@ -131,8 +131,8 @@ export class MemorySongsFolder implements SongsFolder {
   }
 
   private writeFile({ path, contents }: { path: SongsPath; contents: FileContents }): void {
-    this.throwIfWriteShouldFail();
     this.throwIfLocked(path);
+    this.throwIfWriteShouldFail({ path, contents });
     this.storeFile({ path, contents });
   }
 
@@ -141,12 +141,14 @@ export class MemorySongsFolder implements SongsFolder {
     this.filesByPathKey.set(getPathKey(path), { path, contents });
   }
 
-  private throwIfWriteShouldFail(): void {
+  private throwIfWriteShouldFail({ path, contents }: { path: SongsPath; contents: FileContents }): void {
     if (!this.writesBeforeFailure) return;
     if (this.writesBeforeFailure.count > 0) {
       this.writesBeforeFailure.count -= 1;
       return;
     }
+    // A disk notices that it is full in the middle of a file, and the part that did fit stays.
+    if (this.writesBeforeFailure.failure === 'disk-full') this.storeFile({ path, contents: contents.slice(0, Math.floor(contents.length / 2)) });
     throw new SongsFolderError({ failure: this.writesBeforeFailure.failure, message: 'The test disk refused this write.' });
   }
 
