@@ -708,6 +708,7 @@
 .sv-sync-timeline-caret { color: var(--sv-sync-text-subtle); transition: transform .15s; }
 .sv-sync-timeline-entry--open .sv-sync-timeline-caret { transform: rotate(90deg); }
 .sv-sync-timeline-details { padding: 0 14px 14px 64px; }
+.sv-sync-timeline-details .sv-sync-facts--boxed { grid-template-columns: 150px minmax(0, 1fr); }
 
 /* ---------- Desktop extras ---------- */
 .sv-sync-sign-in { display: flex; flex-direction: column; align-items: center; gap: 14px; max-width: 520px; margin: 0 auto; padding: 28px; text-align: center; }
@@ -885,6 +886,13 @@
   .sv-sync-top-bar--desktop .sv-sync-now-button { grid-column: auto; grid-row: auto; }
   .sv-sync-background-sync { grid-column: 1 / -1; }
   .sv-sync-home-grid--with-drawer { grid-template-columns: minmax(0, 1fr); }
+}
+/* The app's smallest window is 640 high: one row and a thin second line leave room for the box about superstep. The
+   folder path stands in the side menu, and Music and addons has its own screen there. */
+@media (max-width: 999px) {
+  .sv-sync-top-bar--desktop { grid-template-columns: minmax(0, 1fr) auto auto; row-gap: 10px; padding: 14px 18px 8px; }
+  .sv-sync-top-bar--desktop .sv-sync-top-bar-folder, .sv-sync-top-bar--desktop .sv-sync-top-bar-audio, .sv-sync-top-bar--desktop .sv-sync-background-sync > span { display: none; }
+  .sv-sync-top-bar--desktop .sv-sync-background-sync { order: 1; min-height: 36px; padding-top: 8px; }
 }
 @media (max-width: 860px) {
   .sv-sync-connect-panel { grid-template-columns: minmax(0, 1fr); }

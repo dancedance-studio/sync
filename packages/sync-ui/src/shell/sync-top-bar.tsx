@@ -48,9 +48,9 @@ export function SyncTopBar(props: SyncTopBarProps): ReactElement {
           <b>{props.game.gameName}</b>
           <button className="sv-sync-link-button sv-sync-link-button--small" type="button" onClick={props.onChangeGame} aria-label={`Change game (${props.game.gameName})`}>Change</button>
         </span>
-        <span className="sv-sync-mono sv-sync-ellipsis" title={props.game.songsFolderPath}>{props.game.songsFolderPath}</span>
+        <span className="sv-sync-mono sv-sync-ellipsis sv-sync-top-bar-folder" title={props.game.songsFolderPath}>{props.game.songsFolderPath}</span>
       </div>
-      <div className="sv-sync-top-bar-block">
+      <div className="sv-sync-top-bar-block sv-sync-top-bar-audio">
         <span className="sv-sync-label">Audio</span>
         <span className="sv-sync-row">
           <b>{sourceCount === 1 ? '1 source' : `${String(sourceCount)} sources`}</b>
@@ -69,12 +69,15 @@ export function SyncTopBar(props: SyncTopBarProps): ReactElement {
   );
 }
 
+const BACKGROUND_SYNC_HELP_TEXT = 'Keeps syncing from the tray when this window is closed.';
+
+/** A small window has no room for the help text, so it is the row's tooltip too. */
 function BackgroundSyncRow({ backgroundSync }: { backgroundSync: BackgroundSyncView }): ReactElement {
   return (
-    <div className="sv-sync-top-bar-block sv-sync-background-sync">
+    <div className="sv-sync-top-bar-block sv-sync-background-sync" title={BACKGROUND_SYNC_HELP_TEXT}>
       <ToggleSwitch isOn={backgroundSync.isOn} onToggle={backgroundSync.onToggle} labelledById="sv-sync-background-sync-label" />
       <b id="sv-sync-background-sync-label">Background sync: {backgroundSync.isOn ? 'On' : 'Off'}</b>
-      <span>Keeps syncing from the tray when this window is closed.</span>
+      <span>{BACKGROUND_SYNC_HELP_TEXT}</span>
     </div>
   );
 }
