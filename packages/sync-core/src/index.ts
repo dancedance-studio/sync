@@ -51,6 +51,7 @@ export * from './dancedance-api/dancedance-client';
 export * from './dancedance-api/computer-songs';
 export * from './session/run-sync';
 export * from './session/song-failures';
+export * from './session/sync-fault-activity';
 export * from './network/service-address';
 export * from './network/retry-after';
 export * from './addons/manifest-identity';

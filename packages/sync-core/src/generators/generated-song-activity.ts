@@ -1,3 +1,4 @@
+import type { LibraryNotReadEvent, SongsNotSyncedEvent } from '../session/sync-fault-activity';
 import type { ActivityEvent } from '../writing/sync-executor';
 
 /** One step of making a song with a generator, as the Activity screen tells it. */
@@ -32,8 +33,8 @@ export interface GeneratedSongActivityEvent {
   message?: string;
 }
 
-/** Every line of the Activity log: a sync's events and the steps of making songs. */
-export type ActivityLogEvent = ActivityEvent | GeneratedSongActivityEvent;
+/** Every line of the Activity log: a sync's events, the times superstep gave Sync nothing, and the steps of making songs. */
+export type ActivityLogEvent = ActivityEvent | SongsNotSyncedEvent | LibraryNotReadEvent | GeneratedSongActivityEvent;
 
 export function isGeneratedSongActivityEvent(event: ActivityLogEvent): event is GeneratedSongActivityEvent {
   return event.kind === 'generated-song';
