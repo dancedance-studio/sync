@@ -1,8 +1,7 @@
 import type { SyncFaultReason } from '@dancedance/sync-core';
 import type { ReactElement } from 'react';
 import { getSyncFaultJudgmentWord, JudgmentText } from '../progress/judgment-flash';
-import { joinClassNames } from '../shared/class-names';
-import { FourArrowLoader } from '../shared/four-arrow-loader';
+import { SyncFaultTryAgainButton } from './sync-fault-try-again';
 import { SONGS_STAY_TEXT, SYNC_FAULT_ADVICE, SYNC_FAULT_TITLES, TRYING_BY_ITSELF_TEXT } from './sync-fault-words';
 
 export interface SyncFaultView {
@@ -19,7 +18,7 @@ export interface SyncFaultBoxProps extends SyncFaultView {
   onTryAgain: () => void;
 }
 
-/** superstep couldn't be read: this box takes the place of the songs, or stands above the ones from an earlier sync. */
+/** superstep couldn't be read: this box takes the place of the songs. Over the songs of an earlier sync stands SyncFaultLine. */
 export function SyncFaultBox({ reason, hasSongsInGame, isTryingByItself = false, isTryingAgain = false, onTryAgain }: SyncFaultBoxProps): ReactElement {
   return (
     <section className="sv-sync-fault-box" aria-label={SYNC_FAULT_TITLES[reason]}>
@@ -29,10 +28,7 @@ export function SyncFaultBox({ reason, hasSongsInGame, isTryingByItself = false,
         <p>{hasSongsInGame && `${SONGS_STAY_TEXT} `}{SYNC_FAULT_ADVICE[reason]}</p>
         {isTryingByItself && <p>{TRYING_BY_ITSELF_TEXT}</p>}
       </div>
-      {/* Not disabled while it waits: a player on the keyboard keeps their place for the next try. */}
-      <button className={joinClassNames('sv-sync-button sv-sync-button--ghost', isTryingAgain && 'sv-sync-fault-trying')} type="button" aria-disabled={isTryingAgain} onClick={() => { if (!isTryingAgain) onTryAgain(); }}>
-        {isTryingAgain ? <><FourArrowLoader size={12} />Trying again…</> : 'Try again'}
-      </button>
+      <SyncFaultTryAgainButton isTryingAgain={isTryingAgain} onTryAgain={onTryAgain} />
     </section>
   );
 }

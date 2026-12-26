@@ -24,6 +24,7 @@ export * from './progress/judgment-flash';
 export * from './progress/reduced-motion';
 export * from './faults/sync-fault-words';
 export * from './faults/sync-fault-box';
+export * from './faults/sync-fault-line';
 export * from './songs/song-filters';
 export * from './songs/song-list';
 export * from './songs/song-row';

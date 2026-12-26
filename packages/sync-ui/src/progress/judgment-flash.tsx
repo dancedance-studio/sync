@@ -15,7 +15,7 @@ const JUDGMENT_CLASS_NAMES: Readonly<Record<JudgmentWord, string>> = {
 };
 
 /** A judgment word in the game's style. It flashes once, or simply appears when the system asks for less motion. */
-export function JudgmentText({ word, size = 'large' }: { word: JudgmentWord; size?: 'large' | 'medium' }): ReactElement {
+export function JudgmentText({ word, size = 'large' }: { word: JudgmentWord; size?: 'large' | 'medium' | 'small' }): ReactElement {
   const shouldReduceMotion = usePrefersReducedMotion();
   return <span className={joinClassNames('sv-sync-judgment', JUDGMENT_CLASS_NAMES[word], `sv-sync-judgment--${size}`, !shouldReduceMotion && 'sv-sync-judgment--flash')}>{word}</span>;
 }

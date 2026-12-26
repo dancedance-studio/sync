@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { FAKE_GAME, FAKE_PARTY_FOLDERS, FAKE_SONG_ROWS } from '../fake-data/fake-sync-data';
 import { SyncHomeScreen, type SyncHomeScreenProps } from '../songs/sync-home-screen';
 import { SyncFaultBox } from './sync-fault-box';
+import { SyncFaultLine } from './sync-fault-line';
 import { getFailedSongsGroupReasonOrNull, getFailedSongsGroupTitle, getFailedSongStateText } from './sync-fault-words';
 
 function renderHomeScreen(overrides: Partial<SyncHomeScreenProps> = {}): { onSyncNow: ReturnType<typeof vi.fn> } {
@@ -43,17 +44,31 @@ describe('SyncFaultBox', () => {
     expect(screen.getByRole('alert').textContent).toBe('NO ANSWERCouldn’t reach superstepMaybe your internet is off.');
   });
 
-  it('says that it tries, keeps the focus and the words, and can’t be pressed twice', () => {
+  it.each([
+    ['the box', (props: { isTryingAgain?: boolean; onTryAgain: () => void }) => <SyncFaultBox reason="no-answer" hasSongsInGame {...props} />],
+    ['the line', (props: { isTryingAgain?: boolean; onTryAgain: () => void }) => <SyncFaultLine reason="no-answer" {...props} />],
+  ])('says that it tries, keeps the focus and the words, and can’t be pressed twice, in %s', (_name, renderFault) => {
     const onTryAgain = vi.fn();
-    const { rerender } = render(<SyncFaultBox reason="no-answer" hasSongsInGame onTryAgain={onTryAgain} />);
+    const { rerender } = render(renderFault({ onTryAgain }));
     const button = screen.getByRole('button', { name: 'Try again' });
     button.focus();
     fireEvent.click(button);
-    rerender(<SyncFaultBox reason="no-answer" hasSongsInGame isTryingAgain onTryAgain={onTryAgain} />);
+    rerender(renderFault({ isTryingAgain: true, onTryAgain }));
     fireEvent.click(screen.getByRole('button', { name: 'Trying again…' }));
     expect(onTryAgain).toHaveBeenCalledOnce();
     expect(document.activeElement).toBe(button);
-    expect(screen.getByText('Couldn’t reach superstep')).toBeDefined();
+    expect(screen.getByText(/^Couldn’t reach superstep/)).toBeDefined();
+  });
+});
+
+describe('SyncFaultLine', () => {
+  it.each([
+    ['no-answer', true, 'NO ANSWERCouldn’t reach superstep. Maybe your internet is off. We try again by ourselves.'],
+    ['our-error', true, 'MISSsuperstep had an error. It’s not your internet. We try again by ourselves.'],
+    ['our-error', false, 'MISSsuperstep had an error. It’s not your internet.'],
+  ] as const)('says %s in one line (trying by itself: %s)', (reason, isTryingByItself, text) => {
+    render(<SyncFaultLine reason={reason} isTryingByItself={isTryingByItself} onTryAgain={vi.fn()} />);
+    expect(screen.getByRole('alert').textContent).toBe(text);
   });
 });
 
@@ -69,12 +84,15 @@ describe('the Songs screen while superstep can’t be read', () => {
     expect(onSyncNow).toHaveBeenCalledOnce();
   });
 
-  it('stands above the list of an earlier sync, without that sync’s PERFECT!', () => {
-    renderHomeScreen({ songs: FAKE_SONG_ROWS, finishedSync: { syncedCount: 8, needsYouCount: 4 } });
-    const box = screen.getByRole('region', { name: 'Couldn’t reach superstep' });
+  it('is one line above the list of an earlier sync, without that sync’s PERFECT!', () => {
+    const { onSyncNow } = renderHomeScreen({ songs: FAKE_SONG_ROWS, finishedSync: { syncedCount: 8, needsYouCount: 4 } });
+    const line = screen.getByRole('region', { name: 'Couldn’t reach superstep' });
+    expect(line.textContent).toBe('NO ANSWERCouldn’t reach superstep. Maybe your internet is off. We try again by ourselves.Try again');
     const list = screen.getByRole('list', { name: 'Your superstep songs' });
-    expect(box.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(line.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.queryByText('PERFECT!')).toBeNull();
+    fireEvent.click(within(line).getByRole('button', { name: 'Try again' }));
+    expect(onSyncNow).toHaveBeenCalledOnce();
   });
 
   it('keeps the box while it tries, and "Last sync" stays the last one that worked', () => {

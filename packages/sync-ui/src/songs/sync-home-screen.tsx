@@ -1,5 +1,6 @@
 import { useRef, type ReactElement, type ReactNode } from 'react';
 import { SyncFaultBox, type SyncFaultView } from '../faults/sync-fault-box';
+import { SyncFaultLine } from '../faults/sync-fault-line';
 import { JudgmentFlash, type FinishedSyncFailureView } from '../progress/judgment-flash';
 import { SyncProgressBar } from '../progress/sync-progress-bar';
 import { ReceptorLoader } from '../shared/receptor-loader';
@@ -35,8 +36,8 @@ export interface SyncHomeScreenProps {
   onSeeActivity: () => void;
   onDismissFinishedSync: () => void;
   /**
-   * Set from the moment superstep couldn't be read until a sync reads it again, also while one tries: the box then
-   * stands in the place of the songs, or above the ones an earlier sync found.
+   * Set from the moment superstep couldn't be read until a sync reads it again, also while one tries: a box then
+   * stands in the place of the songs, or one line above the ones an earlier sync found.
    */
   libraryFault?: SyncFaultView | null;
   needsAudioBanner?: NeedsAudioBannerProps | null;
@@ -77,7 +78,8 @@ export function SyncHomeScreen(props: SyncHomeScreenProps): ReactElement {
     <OneRemovalQuestion>
       <div className="sv-sync-screen">
         <SyncTopBar {...props.topBar} platform={props.platform} isSyncing={isSyncing && !libraryFault} isSyncNowOff={Boolean(libraryFault)} />
-        {libraryFault && <SyncFaultBox {...libraryFault} isTryingAgain={isSyncing} onTryAgain={props.topBar.onSyncNow} />}
+        {libraryFault && !hasSongs && <SyncFaultBox {...libraryFault} isTryingAgain={isSyncing} onTryAgain={props.topBar.onSyncNow} />}
+        {libraryFault && hasSongs && <SyncFaultLine reason={libraryFault.reason} isTryingByItself={libraryFault.isTryingByItself} isTryingAgain={isSyncing} onTryAgain={props.topBar.onSyncNow} />}
         {!libraryFault && props.syncRun && <SyncProgressBar platform={props.platform} {...props.syncRun} />}
         {!libraryFault && !isSyncing && props.finishedSync && <JudgmentFlash {...props.finishedSync} onSeeActivity={props.onSeeActivity} onDismiss={props.onDismissFinishedSync} onTryAgain={props.topBar.onSyncNow} />}
         {props.needsAudioBanner && <NeedsAudioBanner {...props.needsAudioBanner} />}
