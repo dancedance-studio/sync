@@ -10,7 +10,7 @@ import { FAKE_ACTIVITY_ENTRIES, FAKE_ADDON_PREVIEW, FAKE_ADDONS, FAKE_FOUND_GAME
 
 type PreviewScreen = 'connect' | 'connect-unsupported' | 'folder-preview' | 'songs' | 'audio-sources' | 'generators' | 'folder-layout' | 'activity' | 'account' | 'options' | 'states' | 'phone' | 'intro-pieces';
 /** The ones from 'failed' on are syncs that went wrong; '-list': with the songs of an earlier sync. */
-const SYNC_PHASES = ['idle', 'syncing', 'finished', 'finished-all', 'failed', 'no-answer', 'no-answer-trying', 'no-answer-list', 'our-error', 'our-error-list'] as const;
+const SYNC_PHASES = ['idle', 'syncing', 'finished', 'finished-all', 'failed', 'failed-one', 'no-answer', 'no-answer-trying', 'no-answer-list', 'our-error', 'our-error-list'] as const;
 type SyncPhase = (typeof SYNC_PHASES)[number];
 
 const PREVIEW_SCREENS: readonly { value: PreviewScreen; label: string }[] = [
@@ -128,7 +128,7 @@ function SongsPreview({ platform, syncPhase, onNavigate }: { platform: SyncPlatf
       platform={platform}
       topBar={{ game: FAKE_GAME, audioSources: { sourceNames: ['My music folder', 'Open Audio Links'] }, lastSync: { timeText: 'Today, 18:42', noteText: '2 hours ago' }, onSyncNow: noop, onChangeGame: noop, onManageAudioSources: () => { onNavigate('audio-sources'); }, backgroundSync: platform === 'desktop' ? { isOn: isBackgroundSyncOn, onToggle: setIsBackgroundSyncOn } : undefined }}
       syncRun={isSyncing ? { currentSongNumber: 7, totalSongCount: 12, currentStepText: 'Lining up the steps · Sugar You' } : null}
-      finishedSync={syncPhase.startsWith('finished') && isFinishedShown ? { syncedCount: syncPhase === 'finished-all' ? 23 : 8, needsYouCount: syncPhase === 'finished-all' ? 0 : 4 } : syncPhase === 'failed' ? { syncedCount: 5, needsYouCount: 7, failure: FAKE_FINISHED_SYNC_FAILURES[2] } : null}
+      finishedSync={syncPhase.startsWith('finished') && isFinishedShown ? { syncedCount: syncPhase === 'finished-all' ? 23 : 8, needsYouCount: syncPhase === 'finished-all' ? 0 : 4 } : syncPhase === 'failed' ? { syncedCount: 5, needsYouCount: 7, failure: FAKE_FINISHED_SYNC_FAILURES[2] } : syncPhase === 'failed-one' ? { syncedCount: 19, needsYouCount: 1, failure: FAKE_FINISHED_SYNC_FAILURES[4] } : null}
       libraryFault={faultReason === null ? null : { reason: faultReason, hasSongsInGame: true, isTryingByItself: platform === 'desktop' }}
       onSeeActivity={() => { onNavigate('activity'); }}
       onDismissFinishedSync={() => { setIsFinishedShown(false); }}
