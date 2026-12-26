@@ -64,8 +64,10 @@ function FailedSyncHead({ failure, onSeeActivity, onTryAgain }: { failure: Finis
         <b>{getFailedSongsTitle(failure.failedSongCount)}</b>
         <span className="sv-sync-small sv-sync-muted">{[failure.reason && SYNC_FAULT_MESSAGES[failure.reason], getSongsInGameText(failure)].filter(Boolean).join(' ')}</span>
       </div>
-      <button className="sv-sync-button sv-sync-button--ghost sv-sync-button--small" type="button" onClick={onSeeActivity}>View activity</button>
-      {onTryAgain && <button className="sv-sync-button sv-sync-button--try-again sv-sync-button--small" type="button" onClick={onTryAgain}>Try again</button>}
+      <div className="sv-sync-judgment-buttons">
+        <button className="sv-sync-button sv-sync-button--ghost sv-sync-button--small" type="button" onClick={onSeeActivity}>View activity</button>
+        {onTryAgain && <button className="sv-sync-button sv-sync-button--try-again sv-sync-button--small" type="button" onClick={onTryAgain}>Try again</button>}
+      </div>
     </section>
   );
 }
