@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { FolderLayout } from '../layout/folder-layout';
 import { getPlayerGroupNames } from '../layout/player-groups';
 import { checkInstalledSongs } from '../ownership/installed-song-check';
@@ -94,6 +94,21 @@ describe('carryOutSyncPlan', () => {
     expect(await game.songsFolder.readText(['superstep', 'Cheap Thrills', 'Cheap Thrills.ssc.dancedance-new'])).toBeNull();
     expect(result.events).toMatchObject([{ kind: 'updated' }]);
     expect(findInstalledSong({ record: game.record, librarySongId: 'a' })?.chartVersion).toBe('v2');
+  });
+
+  it('writes only the pictures that changed when it updates a song', async () => {
+    const game = new SyncedGame();
+    await game.sync({ librarySongs: [CHEAP_THRILLS] });
+    const writeBytes = vi.spyOn(game.songsFolder, 'writeBytes');
+    await game.sync({ librarySongs: [{ ...CHEAP_THRILLS, chartVersion: 'v2' }] });
+    expect(writeBytes).not.toHaveBeenCalled();
+
+    const oldBanner = { path: ['superstep', 'Cheap Thrills', 'banner.png'], bytes: new Uint8Array([137, 80, 78, 72]) };
+    await game.songsFolder.writeBytes(oldBanner);
+    writeBytes.mockClear();
+    await game.sync({ librarySongs: [{ ...CHEAP_THRILLS, chartVersion: 'v3' }] });
+    expect(writeBytes).toHaveBeenCalledTimes(1);
+    expect(game.songsFolder.readBytes(oldBanner.path)).toEqual(BANNER_BYTES);
   });
 
   it('says to close StepMania when the game holds the folder, and keeps the old steps', async () => {

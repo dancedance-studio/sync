@@ -7,13 +7,14 @@ import { getPlayerGroupNames } from '../layout/player-groups';
 import { checkInstalledSongs, type InstalledSongCheck } from '../ownership/installed-song-check';
 import type { InstalledSongsRecord } from '../ownership/installed-songs';
 import { checkPartyFolders, getOwnSongFolderKeys, type PartyFolderCheck } from '../ownership/party-folders';
-import type { HttpClient } from '../network/http-client';
+import { HttpRequestError, type HttpClient } from '../network/http-client';
 import type { AudioMatch, PlayerChoices, SyncPlan } from '../planner/sync-plan-types';
 import { buildSyncPlan } from '../planner/sync-planner';
 import type { SongsFolder } from '../songs-folder/songs-folder';
 import { buildSongsPath, getNameKey } from '../songs-folder/songs-path';
-import { SignedOutError, type SyncPartyList, type LibrarySongDetails } from '../dancedance-api/dancedance-api-types';
+import { DancedanceApiError, SignedOutError, type SyncPartyList, type LibrarySongDetails } from '../dancedance-api/dancedance-api-types';
 import { buildAddonSongFacts } from '../dancedance-api/dancedance-client';
+import { recoverInterruptedWrites } from '../writing/interrupted-writes';
 import type { LibraryFiles } from '../writing/song-writer';
 import { carryOutSyncPlan, type ActivityEvent, type SyncProgress } from '../writing/sync-executor';
 
@@ -41,6 +42,11 @@ export interface SyncPorts {
   downloadAddonFile: DownloadAddonFile;
   createId: () => string;
   getNow: () => string;
+  /**
+   * True when no other sync can be using this record while this one runs (the app runs once, and one sync at a time).
+   * Only then does Sync remove hidden folders that a cut-off sync left behind; leave it out when it isn't certain.
+   */
+  isOnlySync?: boolean;
 }
 
 export interface SyncSettings {
@@ -71,14 +77,16 @@ export interface SyncOutcome {
  */
 export async function runSync({ ports, settings, onPhase }: { ports: SyncPorts; settings: SyncSettings; onPhase?: (phase: SyncPhase) => void }): Promise<SyncOutcome> {
   onPhase?.({ kind: 'reading-library' });
-  const [record, librarySongs, partyLists] = await Promise.all([ports.recordStore.load(), ports.library.fetchLibrary(), fetchPartyListsOrUnknown(ports.library)]);
+  const [savedRecord, librarySongs, partyLists] = await Promise.all([ports.recordStore.load(), ports.library.fetchLibrary(), fetchPartyListsOrUnknown(ports.library)]);
+  const record = await recoverInterruptedWrites({ songsFolder: ports.songsFolder, isOnlySync: ports.isOnlySync === true, record: savedRecord });
+  if (record !== savedRecord) await ports.recordStore.save(record);
   const songs = { librarySongs, partyLists };
   const checks = await checkInstalledSongs({ songsFolder: ports.songsFolder, record });
   const partyFolderChecks = await checkPartyFolders({ songsFolder: ports.songsFolder, record });
   const songsNeedingAudio = getSongsNeedingAudio({ librarySongs, partyLists, checks, partyFolderChecks });
   const audioResultsBySongId = await findAudioForSongsThatNeedIt({ ports, settings, songsNeedingAudio, onPhase });
   const plan = await buildPlan({ ports, settings, songs, record, checks, partyFolderChecks, audioResultsBySongId });
-  const result = await carryOutSyncPlan({ plan, record, dependencies: { songsFolder: ports.songsFolder, libraryFiles: ports.library, createId: ports.createId, getNow: ports.getNow }, onRecordChange: (changed) => ports.recordStore.save(changed), onProgress: (progress) => onPhase?.({ kind: 'writing', progress }) });
+  const result = await carryOutSyncPlan({ plan, record, dependencies: { songsFolder: ports.songsFolder, libraryFiles: ports.library, createId: ports.createId, getNow: ports.getNow }, onRecordChange: (changed) => ports.recordStore.save(changed), onWriteStart: (changed) => ports.recordStore.save(changed), onProgress: (progress) => onPhase?.({ kind: 'writing', progress }) });
   await ports.recordStore.save(result.record);
   const finalChecks = await checkInstalledSongs({ songsFolder: ports.songsFolder, record: result.record });
   const finalPartyFolderChecks = await checkPartyFolders({ songsFolder: ports.songsFolder, record: result.record });
@@ -102,7 +110,8 @@ async function fetchPartyListsOrUnknown(library: SyncLibrary): Promise<SyncParty
 
 /**
  * Only songs that aren't (still) in the game need audio; installed songs keep the music they have. A party song needs
- * it for each list that has no copy yet, but is searched once, even when it is in the library and in several lists.
+ * it for each list that has no copy yet, but is searched once, even when it is in the library and in several lists. A
+ * hidden song has nothing on superstep that music could be checked against.
  */
 function getSongsNeedingAudio(options: { librarySongs: readonly LibrarySongDetails[]; partyLists: readonly SyncPartyList[] | null; checks: readonly InstalledSongCheck[]; partyFolderChecks: readonly PartyFolderCheck[] }): LibrarySongDetails[] {
   const installedSongIds = getInstalledSongIds(options.checks);
@@ -111,7 +120,7 @@ function getSongsNeedingAudio(options: { librarySongs: readonly LibrarySongDetai
   for (const song of options.librarySongs.filter((librarySong) => !installedSongIds.has(librarySong.librarySongId))) songsById.set(song.librarySongId, song);
   for (const partyList of options.partyLists ?? []) {
     const installedCopyIds = installedCopyIdsByPartyListId.get(partyList.partyListId) ?? new Set<string>();
-    for (const song of partyList.songs.filter((partySong) => !installedCopyIds.has(partySong.librarySongId) && !songsById.has(partySong.librarySongId))) songsById.set(song.librarySongId, song);
+    for (const song of partyList.songs.filter((partySong) => !partySong.hidden && !installedCopyIds.has(partySong.librarySongId) && !songsById.has(partySong.librarySongId))) songsById.set(song.librarySongId, song);
   }
   return [...songsById.values()];
 }
@@ -132,7 +141,8 @@ async function findAudioForSongsThatNeedIt(options: { ports: SyncPorts; settings
 
 async function findAudioForLibrarySong({ ports, settings, song }: { ports: SyncPorts; settings: SyncSettings; song: LibrarySongDetails }): Promise<AudioSearchResult> {
   if (!song.hasFingerprint) return { match: { kind: 'not-found', isWaitingForAddon: false }, addonMessages: ['superstep has no sound fingerprint for this song yet, so its audio can’t be checked.'], pageLinks: [] };
-  const fingerprint = await ports.library.fetchFingerprint(song.librarySongId);
+  const fingerprint = await fetchFingerprintOrFailure({ library: ports.library, librarySongId: song.librarySongId });
+  if (fingerprint instanceof Error) return { match: { kind: 'not-found', isWaitingForAddon: false }, addonMessages: [fingerprint.message], pageLinks: [] };
   return findAudioForSong({
     song: { librarySongId: song.librarySongId, ...buildAddonSongFacts(song) },
     pickedSourceId: settings.pickedSourceIdsBySongId.get(song.librarySongId) ?? null,
@@ -142,6 +152,19 @@ async function findAudioForLibrarySong({ ports, settings, song }: { ports: SyncP
     checkAudioSource: ({ sourceId }) => ports.checkAudioSource({ sourceId, fingerprint }),
     downloadAddonFile: ports.downloadAddonFile,
   });
+}
+
+/**
+ * A song can leave superstep between the list and its files. An answer that is wrong for one song only leaves that song
+ * out until the next sync; without a network or signed out, every song would fail, so those still stop the sync.
+ */
+async function fetchFingerprintOrFailure({ library, librarySongId }: { library: SyncLibrary; librarySongId: string }): Promise<AudioFingerprint | Error> {
+  try {
+    return await library.fetchFingerprint(librarySongId);
+  } catch (error) {
+    if (error instanceof DancedanceApiError || (error instanceof HttpRequestError && error.failure === 'too-large')) return error;
+    throw error;
+  }
 }
 
 async function buildPlan(options: {

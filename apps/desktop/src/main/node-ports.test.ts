@@ -49,6 +49,14 @@ describe('NodeSongsFolder', () => {
     expect(await songsFolder.listEntries(['Pop'])).toEqual([]);
   });
 
+  it('tells whether a file already has the same bytes', async () => {
+    const banner = ['superstep', 'Sorry', 'banner.png'];
+    await songsFolder.writeBytes({ path: banner, bytes: new Uint8Array([1, 2, 3]) });
+    expect(await songsFolder.hasSameBytes({ path: banner, bytes: new Uint8Array([1, 2, 3]) })).toBe(true);
+    expect(await songsFolder.hasSameBytes({ path: banner, bytes: new Uint8Array([1, 2, 4]) })).toBe(false);
+    expect(await songsFolder.hasSameBytes({ path: ['superstep', 'Sorry', 'jacket.png'], bytes: new Uint8Array([1, 2, 3]) })).toBe(false);
+  });
+
   it.each([[['..', 'outside.txt']], [['Pop', '..', '..', 'outside.txt']], [['C:\\Windows', 'x.txt']], [['Pop/../..', 'x.txt']], [['']]])('refuses %j, which would leave the Songs folder', async (songsPath) => {
     await expectFailure(songsFolder.writeText({ path: songsPath, text: 'x' }), 'no-permission');
   });

@@ -1,6 +1,7 @@
 import { getChartHash } from '../ownership/chart-hash';
 import { checkInstalledSong } from '../ownership/installed-song-check';
 import type { InstalledSong } from '../ownership/installed-songs';
+import type { StartedWrite } from '../ownership/started-writes';
 import { buildSongFolderMarkerText, SONG_FOLDER_MARKER_FILE_NAME } from '../ownership/song-folder-marker';
 import type { SyncAction } from '../planner/sync-plan-types';
 import { buildPlayerSsc } from '../ssc/player-ssc';
@@ -13,7 +14,8 @@ export const MUSIC_BASE_NAME = 'music';
 export const VIDEO_BASE_NAME = 'video';
 /** Hidden from StepMania and most file browsers by the leading dot, while a song is being written. */
 export const TEMPORARY_FOLDER_PREFIX = '.dancedance-new-';
-const NEW_FILE_SUFFIX = '.dancedance-new';
+/** The new song file, beside the old one until it takes its place. */
+export const NEW_FILE_SUFFIX = '.dancedance-new';
 
 /** A song's files on superstep, for one chart version. */
 export interface SongFiles {
@@ -32,6 +34,8 @@ export interface SongWriterDependencies {
   libraryFiles: LibraryFiles;
   createId: () => string;
   getNow: () => string;
+  /** Saves the note about a change just before the change is made, so a sync that is cut off can be put right later. */
+  onWriteStart?: (startedWrite: StartedWrite) => Promise<void>;
 }
 
 type AddAction = Extract<SyncAction, { kind: 'add' }>;
@@ -46,8 +50,9 @@ export async function addSong({ dependencies, action }: { dependencies: SongWrit
   const installId = dependencies.createId();
   const [groupName, folderName] = action.to;
   if (groupName === undefined || folderName === undefined) throw new SongWriteError({ failure: 'other', message: 'A song can only be added as a group and a song folder. This is a bug in Sync; please report it.' });
-  const temporaryPath = buildSongsPath(groupName, `${TEMPORARY_FOLDER_PREFIX}${installId}`);
+  const temporaryPath = getTemporaryFolderPath({ groupName, installId });
   try {
+    await dependencies.onWriteStart?.({ installId, groupName, installedSong: null, partyFolder: null });
     const files = await fetchFiles({ dependencies, librarySongId: action.librarySongId, chartVersion: action.chartVersion });
     const musicFileName = await songsFolder.copyMusic({ sourceId: action.audio.sourceId, folder: temporaryPath, baseName: MUSIC_BASE_NAME });
     const videoFileName = action.audio.videoSourceId === null ? null : await songsFolder.copyVideo({ sourceId: action.audio.videoSourceId, folder: temporaryPath, baseName: VIDEO_BASE_NAME });
@@ -58,12 +63,18 @@ export async function addSong({ dependencies, action }: { dependencies: SongWrit
     await songsFolder.writeText({ path: [...temporaryPath, sscFileName], text: sscText });
     const installedSong: InstalledSong = { librarySongId: action.librarySongId, chartVersion: action.chartVersion, installId, folderPath: action.to, chartHashesByFileName: { [sscFileName]: getChartHash(sscText) }, music, installedAt: dependencies.getNow() };
     await songsFolder.writeText({ path: [...temporaryPath, SONG_FOLDER_MARKER_FILE_NAME], text: buildSongFolderMarkerText(installedSong) });
+    await dependencies.onWriteStart?.({ installId, groupName, installedSong, partyFolder: null });
     await songsFolder.rename({ from: temporaryPath, to: action.to });
     return installedSong;
   } catch (error) {
     await removeQuietly({ songsFolder, path: temporaryPath });
     throw toSongWriteError(error);
   }
+}
+
+/** Named by the install's own id, so no folder of the player and no other install ever has this path. */
+export function getTemporaryFolderPath({ groupName, installId }: { groupName: string; installId: string }): SongsPath {
+  return buildSongsPath(groupName, `${TEMPORARY_FOLDER_PREFIX}${installId}`);
 }
 
 /** New steps for an installed song: same music, same shift; the old song file is swapped for the new one last. */
@@ -74,20 +85,25 @@ export async function updateSong({ dependencies, action, installedSong }: { depe
     const files = await fetchFiles({ dependencies, librarySongId: action.librarySongId, chartVersion: action.chartVersion });
     const sscFileName = `${action.at.at(-1) ?? 'song'}.ssc`;
     const sscText = buildPlayerSsc({ sscText: files.sscText, musicFileName: installedSong.music.fileName, shiftSeconds: installedSong.music.shiftSeconds, videoFileName: installedSong.music.videoFileName ?? null });
+    const updatedSong: InstalledSong = { ...installedSong, chartVersion: action.chartVersion, chartHashesByFileName: { [sscFileName]: getChartHash(sscText) } };
     await writeImages({ songsFolder, folder: action.at, files });
+    await dependencies.onWriteStart?.({ installId: installedSong.installId, groupName: action.at[0] ?? '', installedSong: updatedSong, partyFolder: null });
     await replaceText({ songsFolder, path: [...action.at, sscFileName], text: sscText });
     await removeOldChartFiles({ songsFolder, installedSong, keptFileName: sscFileName });
-    return { ...installedSong, chartVersion: action.chartVersion, chartHashesByFileName: { [sscFileName]: getChartHash(sscText) } };
+    return updatedSong;
   } catch (error) {
     throw toSongWriteError(error);
   }
 }
 
-export async function moveSong({ songsFolder, installedSong, to }: { songsFolder: SongsFolder; installedSong: InstalledSong; to: SongsPath }): Promise<InstalledSong> {
+export async function moveSong({ dependencies, installedSong, to }: { dependencies: SongWriterDependencies; installedSong: InstalledSong; to: SongsPath }): Promise<InstalledSong> {
+  const { songsFolder } = dependencies;
   await assertStillOurs({ songsFolder, installedSong });
+  const movedSong: InstalledSong = { ...installedSong, folderPath: to };
   try {
+    await dependencies.onWriteStart?.({ installId: installedSong.installId, groupName: to[0] ?? '', installedSong: movedSong, partyFolder: null });
     await songsFolder.rename({ from: installedSong.folderPath, to });
-    return { ...installedSong, folderPath: to };
+    return movedSong;
   } catch (error) {
     throw toSongWriteError(error);
   }
@@ -118,7 +134,12 @@ async function fetchFiles({ dependencies, librarySongId, chartVersion }: { depen
 }
 
 async function writeImages({ songsFolder, folder, files }: { songsFolder: SongsFolder; folder: SongsPath; files: SongFiles }): Promise<void> {
-  for (const image of files.images) await songsFolder.writeBytes({ path: [...folder, ...buildSongsPath(image.fileName)], bytes: image.bytes });
+  for (const image of files.images) {
+    const path = [...folder, ...buildSongsPath(image.fileName)];
+    // An update brings all pictures again, and most of the time none of them changed.
+    if (await songsFolder.hasSameBytes?.({ path, bytes: image.bytes })) continue;
+    await songsFolder.writeBytes({ path, bytes: image.bytes });
+  }
 }
 
 /** Written beside the old file first, so a full disk leaves the old song file as it was. */

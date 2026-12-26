@@ -9,7 +9,9 @@ import {
   findSameLibrarySong,
   getAddonBaseUrl,
   getGeneratedSongs,
+  getOpenChoices,
   getPlayerGroupNames,
+  isSettledSongPlan,
   LOCAL_BRIDGE_HOST,
   LOCAL_BRIDGE_PORTS,
   LocalBridgePairing,
@@ -33,6 +35,7 @@ import {
   type LinkSongSource,
   type MusicIndex,
   type PairedBrowserStore,
+  type PlayerChoices,
   type SavedGeneratorJob,
   type SyncOutcome,
   type SyncPorts,
@@ -755,7 +758,7 @@ export class SyncController implements Omit<DesktopSyncBridge, 'onState'> {
     this.record = outcome.record;
     this.playerGroupNames = this.settings.game ? await getPlayerGroupNames({ songsFolder: this.buildSongsFolder(), record: this.record }) : [];
     const songPlans = outcome.finalPlan.songPlans;
-    this.finishedSync = { syncedCount: songPlans.filter((songPlan) => songPlan.status === 'synced').length, needsYouCount: songPlans.filter((songPlan) => songPlan.status !== 'synced').length };
+    this.finishedSync = { syncedCount: songPlans.filter((songPlan) => songPlan.status === 'synced').length, needsYouCount: songPlans.filter((songPlan) => !isSettledSongPlan(songPlan)).length };
     await this.saveSettings(withSettledChoices({ settings: withActivity({ settings: { ...this.settings, lastSyncAt: new Date().toISOString() }, events: outcome.events }), outcome }));
     await this.reportSeen(outcome);
     await this.reportComputerSongs();
@@ -845,6 +848,8 @@ export class SyncController implements Omit<DesktopSyncBridge, 'onState'> {
       downloadAddonFile: (options) => this.downloadAddonFile(options),
       createId: randomUUID,
       getNow: () => new Date().toISOString(),
+      // One copy of the app per data folder (the single-instance lock), and its syncs take turns with the record.
+      isOnlySync: true,
     };
   }
 
@@ -866,7 +871,7 @@ export class SyncController implements Omit<DesktopSyncBridge, 'onState'> {
     return {
       layout: this.settings.layout,
       shouldUpdateAutomatically: this.settings.shouldUpdateAutomatically,
-      choices: { replaceEditedSongIds: new Set(this.settings.replaceEditedSongIds), removeFromGameSongIds: new Set(this.settings.removeFromGameSongIds), updateSongIds: new Set(this.settings.updateSongIds) },
+      choices: buildPlayerChoices(this.settings),
       pickedSourceIdsBySongId,
       musicIndex: this.musicIndex,
       addons: this.settings.addons,
@@ -916,6 +921,7 @@ export class SyncController implements Omit<DesktopSyncBridge, 'onState'> {
       record: this.record,
       pickedSongIds: new Set(Object.keys(this.settings.pickedFilePathsBySongId)),
       addonNamesBySourceId: this.addonNamesBySourceId,
+      partyLists: outcome?.partyLists ?? null,
     };
     const songs = buildSongRows(songViewInput);
     const layoutViews = buildLayoutViews({ librarySongs: outcome?.librarySongs ?? [], record: this.record, playerGroupNames: this.playerGroupNames });
@@ -978,17 +984,19 @@ function withSongChoice({ settings, librarySongId, action }: { settings: Desktop
   if (action === 'update') return { ...settings, updateSongIds: add(settings.updateSongIds) };
   if (action === 'replace-with-dancedance') return { ...settings, replaceEditedSongIds: add(settings.replaceEditedSongIds) };
   if (action === 'keep-mine') return { ...settings, replaceEditedSongIds: drop(settings.replaceEditedSongIds) };
-  if (action === 'remove-from-game') return { ...settings, removeFromGameSongIds: add(settings.removeFromGameSongIds) };
-  if (action === 'keep-in-game') return { ...settings, removeFromGameSongIds: drop(settings.removeFromGameSongIds) };
+  if (action === 'remove-from-game') return { ...settings, removeFromGameSongIds: add(settings.removeFromGameSongIds), keepInGameSongIds: drop(settings.keepInGameSongIds) };
+  if (action === 'keep-in-game') return { ...settings, removeFromGameSongIds: drop(settings.removeFromGameSongIds), keepInGameSongIds: add(settings.keepInGameSongIds) };
   return settings;
 }
 
-/** Once a song is synced again (or gone), its one-off choices are done, so they never repeat by surprise. */
+function buildPlayerChoices(settings: DesktopSettings): PlayerChoices {
+  return { replaceEditedSongIds: new Set(settings.replaceEditedSongIds), removeFromGameSongIds: new Set(settings.removeFromGameSongIds), keepInGameSongIds: new Set(settings.keepInGameSongIds), updateSongIds: new Set(settings.updateSongIds) };
+}
+
+/** Once a sync has acted on a choice it is done, so it never repeats by surprise. */
 function withSettledChoices({ settings, outcome }: { settings: DesktopSettings; outcome: SyncOutcome }): DesktopSettings {
-  const settledIds = new Set(outcome.finalPlan.songPlans.filter((songPlan) => songPlan.status === 'synced').map((songPlan) => songPlan.librarySongId));
-  const remainingIds = new Set(outcome.finalPlan.songPlans.map((songPlan) => songPlan.librarySongId));
-  const isOpen = (id: string) => remainingIds.has(id) && !settledIds.has(id);
-  return { ...settings, updateSongIds: settings.updateSongIds.filter(isOpen), replaceEditedSongIds: settings.replaceEditedSongIds.filter(isOpen), removeFromGameSongIds: settings.removeFromGameSongIds.filter(isOpen) };
+  const openChoices = getOpenChoices({ choices: buildPlayerChoices(settings), finalPlan: outcome.finalPlan });
+  return { ...settings, updateSongIds: [...openChoices.updateSongIds], replaceEditedSongIds: [...openChoices.replaceEditedSongIds], removeFromGameSongIds: [...openChoices.removeFromGameSongIds], keepInGameSongIds: [...(openChoices.keepInGameSongIds ?? [])] };
 }
 
 function delay(milliseconds: number): Promise<void> {

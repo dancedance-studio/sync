@@ -65,6 +65,13 @@ export class NodeSongsFolder implements SongsFolder {
     return this.writeFileInside({ songsPath, contents: bytes });
   }
 
+  /** A file that can't be read counts as different: writing it then says what is wrong. */
+  async hasSameBytes({ path: songsPath, bytes }: { path: SongsPath; bytes: Uint8Array }): Promise<boolean> {
+    const filePath = await this.resolveInside(songsPath);
+    const savedBytes = await readFile(filePath).catch(() => null);
+    return savedBytes?.equals(bytes) === true;
+  }
+
   async copyMusic({ sourceId, folder, baseName }: { sourceId: string; folder: SongsPath; baseName: string }): Promise<string> {
     const source = this.musicSources.getSource(sourceId);
     if (!source) throw new SongsFolderError({ failure: 'not-found', message: 'The music file for this song is gone. Choose its audio again.' });

@@ -1,6 +1,7 @@
 import { getNameKey, getPathKey, type SongsPath } from '../songs-folder/songs-path';
 import type { GeneratedSong } from './generated-songs';
 import type { PartyFolder } from './party-folders';
+import type { StartedWrite } from './started-writes';
 
 /** One song folder Sync wrote. The record of these is kept by the website or the app, outside the Songs folder. */
 export interface InstalledSong {
@@ -35,6 +36,8 @@ export interface InstalledSongsRecord {
   generatedSongs?: readonly GeneratedSong[];
   /** The folders of the party lists the player syncs; missing in records written before party lists. */
   partyFolders?: readonly PartyFolder[];
+  /** Changes to song folders that were started and aren't in the record yet; missing in older records. */
+  startedWrites?: readonly StartedWrite[];
 }
 
 export function buildEmptyInstalledSongsRecord(): InstalledSongsRecord {

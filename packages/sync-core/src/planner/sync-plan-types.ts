@@ -5,6 +5,16 @@ import type { SongsPath } from '../songs-folder/songs-path';
 export interface LibrarySong extends SongFolderFacts {
   /** Changes whenever the song's steps change on superstep. */
   chartVersion: string;
+  /**
+   * Set for a song of a party list that superstep hides from now on: it has no files to give any more, but the song
+   * stays in the list so that copies already in games stay too. Sites from before this mark leave it out.
+   */
+  hidden?: HiddenSongMark | null;
+}
+
+export interface HiddenSongMark {
+  /** superstep's own sentence for the player about why; empty when it sent none. */
+  message: string;
 }
 
 /** What the audio search found for one song (tasks 6 and 7 produce this). */
@@ -31,6 +41,8 @@ export interface SongPlan {
   /** In order; an empty list when nothing needs doing (or the player must choose first). */
   actions: SyncAction[];
   isWaitingForAddon: boolean;
+  /** The song left the library and the player chose "Keep", so nothing waits for them (isSettledSongPlan). */
+  isKeptInGame?: boolean;
 }
 
 export interface SyncPlan {
@@ -67,10 +79,15 @@ export interface PartyFolderPlan {
 
 /** What the player chose on a song's row; nothing chosen means the safe default. */
 export interface PlayerChoices {
-  /** For "You edited this": replace their edits with superstep's steps. Default: keep theirs. */
+  /**
+   * For "You edited this": replace their edits with superstep's steps. Default: keep theirs. It counts only for the
+   * layout's copy, and only while that copy is edited.
+   */
   replaceEditedSongIds: ReadonlySet<string>;
   /** For "Removed from library": remove it from the game. Default: keep it. */
   removeFromGameSongIds: ReadonlySet<string>;
+  /** For "Removed from library": keep it and stop asking. Missing: nobody chose "Keep" yet. */
+  keepInGameSongIds?: ReadonlySet<string>;
   /** For "Update available" when automatic updates are off. */
   updateSongIds: ReadonlySet<string>;
 }

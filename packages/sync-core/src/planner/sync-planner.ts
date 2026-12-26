@@ -64,7 +64,8 @@ function planLibrarySong({ song, check, target, input }: { song: LibrarySong; ch
     const forgetActions = check ? [buildForgetAction(check)] : [];
     return planNewSong({ song, target, match: input.audioMatchesBySongId.get(song.librarySongId), forgetActions });
   }
-  const isReplacingEdits = input.choices.replaceEditedSongIds.has(song.librarySongId);
+  // Only a copy that is edited now: once the edits are replaced the song is synced, and later edits are asked about again.
+  const isReplacingEdits = check.state === 'edited' && input.choices.replaceEditedSongIds.has(song.librarySongId);
   if (check.state === 'edited' && !isReplacingEdits) return planEditedSong({ song, check, target });
   return planInstalledSong({ song, check, target, isUpdateWanted: isReplacingEdits || input.shouldUpdateAutomatically || input.choices.updateSongIds.has(song.librarySongId), isReplacingEdits });
 }
@@ -99,7 +100,8 @@ function planInstalledSong(options: { song: LibrarySong; check: InstalledSongChe
 /** Removing a song from the library never removes it from the game unless the player says so. */
 function planSongLeftTheLibrary({ check, choices }: { check: InstalledSongCheck; choices: PlayerChoices }): SongPlan {
   const { librarySongId, folderPath } = check.installedSong;
-  if (!choices.removeFromGameSongIds.has(librarySongId)) return { librarySongId, status: 'removed-from-library', actions: [], isWaitingForAddon: false };
+  const isKeptInGame = choices.keepInGameSongIds?.has(librarySongId) === true;
+  if (!choices.removeFromGameSongIds.has(librarySongId)) return { librarySongId, status: 'removed-from-library', actions: [], isWaitingForAddon: false, ...(isKeptInGame ? { isKeptInGame } : {}) };
   return { librarySongId, status: 'syncing', actions: [{ kind: 'remove', librarySongId, at: folderPath }], isWaitingForAddon: false };
 }
 
@@ -118,15 +120,18 @@ function buildPartyFolderPlans({ input, partyLists, partyFolderNamesById }: { in
 }
 
 /** Copies of the list's ready songs, planned like layout songs but all in the list's own folder. */
-function planSyncedPartyFolder({ partyList, groupName, checks, input }: { partyList: PartyListToSync; groupName: string; checks: readonly InstalledSongCheck[]; input: SyncPlanInput }): PartyFolderPlan {
-  const songs = getSongsOnce(partyList.songs);
+function planSyncedPartyFolder(options: { partyList: PartyListToSync; groupName: string; checks: readonly InstalledSongCheck[]; input: SyncPlanInput }): PartyFolderPlan {
+  const { partyList, groupName, checks } = options;
+  // "Use library version" is pressed on the row of the layout's copy. Nobody was asked about edits in this one, so they stay.
+  const input: SyncPlanInput = { ...options.input, choices: { ...options.input.choices, replaceEditedSongIds: new Set() } };
+  const checksBySongId = new Map(checks.map((check) => [check.installedSong.librarySongId, check]));
+  const songs = getSongsOnce(partyList.songs).flatMap((song) => getSongToPlan({ song, check: checksBySongId.get(song.librarySongId) }) ?? []);
   const targetPathsBySongId = getSongFolderPaths({
     songs,
     groupNamesBySongId: new Map(songs.map((song) => [song.librarySongId, groupName])),
     record: { version: 1, installedSongs: checks.filter(isStillOurs).map((check) => check.installedSong), ownedGroupNames: [] },
     foreignFolderNamesByGroupKey: withLostFoldersAsForeign({ foreignFolderNamesByGroupKey: input.foreignFolderNamesByGroupKey, checks }),
   });
-  const checksBySongId = new Map(checks.map((check) => [check.installedSong.librarySongId, check]));
   const songIds = new Set(songs.map((song) => song.librarySongId));
   const leftChecks = checks.filter((check) => !songIds.has(check.installedSong.librarySongId));
   return {
@@ -141,6 +146,15 @@ function planSyncedPartyFolder({ partyList, groupName, checks, input }: { partyL
     ],
     forgetActions: leftChecks.filter((check) => !isStillOurs(check)).map((check) => buildForgetAction(check)),
   };
+}
+
+/**
+ * superstep has no files for a hidden song: a copy that is in the game stays as it is, so its steps count as the newest
+ * there are, and without a copy there is nothing to do or to ask the player.
+ */
+function getSongToPlan({ song, check }: { song: LibrarySong; check: InstalledSongCheck | undefined }): LibrarySong | null {
+  if (!song.hidden) return song;
+  return check && isStillOurs(check) ? { ...song, chartVersion: check.installedSong.chartVersion } : null;
 }
 
 /** The list ended, was deleted or isn't synced any more: known from the record alone, so it works after the site forgot it. */

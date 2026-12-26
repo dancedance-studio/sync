@@ -194,12 +194,13 @@ function renderSongs({ state, bridge, selectedSongId, setSelectedSongId, setCurr
 }
 
 function renderAudioSources({ state, bridge, setCurrentScreen }: ScreenOptions): ReactNode {
+  const librarySongs = state.songs.filter((song) => song.status !== 'removed-from-library');
   return (
     <AudioSourcesScreen
       musicFolders={state.musicFolders}
       scan={state.scannedFileCount !== null && state.musicFolders.some((folder) => folder.scanState === 'scanning') ? { scannedFileCount: state.scannedFileCount, percent: 50 } : null}
-      matchedSongCount={state.songs.filter((song) => song.audioSource.kind === 'music-folder').length}
-      librarySongCount={state.songs.length}
+      matchedSongCount={librarySongs.filter((song) => song.audioSource.kind === 'music-folder').length}
+      librarySongCount={librarySongs.length}
       pickedFiles={state.pickedFiles}
       addons={state.addons}
       onAddMusicFolder={() => void bridge.addMusicFolder()}
