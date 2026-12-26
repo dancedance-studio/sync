@@ -28,6 +28,8 @@ export interface SyncTopBarProps {
   audioSources: AudioSourcesSummaryView;
   lastSync: LastSyncView | null;
   isSyncing: boolean;
+  /** Grey, while superstep can't be read: the box about that has the button that tries again. */
+  isSyncNowOff?: boolean;
   onSyncNow: () => void;
   onChangeGame: () => void;
   onManageAudioSources: () => void;
@@ -62,7 +64,7 @@ export function SyncTopBar(props: SyncTopBarProps): ReactElement {
         <span>{props.isSyncing ? 'Syncing…' : (props.lastSync?.noteText ?? 'Press Sync now to start')}</span>
       </div>
       {props.backgroundSync && <BackgroundSyncRow backgroundSync={props.backgroundSync} />}
-      <SyncNowButton isSyncing={props.isSyncing} onSyncNow={props.onSyncNow} />
+      <SyncNowButton isSyncing={props.isSyncing} isOff={props.isSyncNowOff} onSyncNow={props.onSyncNow} />
     </section>
   );
 }
@@ -78,9 +80,9 @@ function BackgroundSyncRow({ backgroundSync }: { backgroundSync: BackgroundSyncV
 }
 
 /** The green Sync now pill; while syncing it says so, shows the four-arrow loader in place of its icon, and waits. */
-export function SyncNowButton({ isSyncing, onSyncNow }: { isSyncing: boolean; onSyncNow: () => void }): ReactElement {
+export function SyncNowButton({ isSyncing, isOff = false, onSyncNow }: { isSyncing: boolean; isOff?: boolean; onSyncNow: () => void }): ReactElement {
   return (
-    <GreenPillButton className="sv-sync-now-button" onClick={onSyncNow} isBusy={isSyncing} icon={<Icon name="refresh" size={20} strokeWidth={2.4} />}>
+    <GreenPillButton className={joinClassNames('sv-sync-now-button', isOff && 'sv-sync-now-button--off')} onClick={onSyncNow} isBusy={isSyncing} isDisabled={isOff} icon={<Icon name="refresh" size={20} strokeWidth={2.4} />}>
       {isSyncing ? 'Syncing…' : 'Sync now'}
     </GreenPillButton>
   );

@@ -101,8 +101,8 @@ describe('SyncHomeScreen', () => {
 
   it('passes the status choices of a row to the caller', () => {
     const props = renderHomeScreen();
-    fireEvent.click(screen.getByRole('button', { name: 'Use library version' }));
-    expect(props.onSongAction).toHaveBeenCalledWith({ librarySongId: 'neon-overdrive', action: 'replace-with-dancedance' });
+    fireEvent.click(within(screen.getByRole('list', { name: 'Your superstep songs' })).getAllByRole('button', { name: 'Update now' })[0] ?? document.body);
+    expect(props.onSongAction).toHaveBeenCalledWith({ librarySongId: 'watch-me-glow', action: 'update' });
   });
 
   it('shows the life bar and each row’s step while syncing, and hides the status choices', () => {

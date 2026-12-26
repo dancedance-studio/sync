@@ -4,10 +4,11 @@ import { joinClassNames } from '../shared/class-names';
 import { FourArrowLoader } from '../shared/four-arrow-loader';
 import { CoverArt } from '../shared/cover-art';
 import { DifficultyLevelBadges } from '../shared/difficulty-levels';
-import { getSongStatusActions, SONG_ACTION_LABELS } from '../status/song-status';
+import { getSongStatusActions, getStatusActionLabel, SONG_ACTION_LABELS } from '../status/song-status';
 import { StatusChip } from '../status/status-chip';
 import type { SongAction, SongRowView, SongSyncProgress, SongSyncStep } from '../sync-ui-types';
 import { SongAudioSourceLabel } from './song-audio-source';
+import { LibraryVersionQuestion } from './library-version-question';
 import { useRemovalQuestion } from './removal-question-state';
 import { RemoveSongQuestion } from './remove-song-question';
 import { getSongNameWithVersion, getSongRowTexts, SongVersionLines } from './song-version-text';
@@ -35,14 +36,26 @@ export interface SongRowProps {
 
 export function SongRow({ row, isSelected, isSyncing, onOpenDetails, onSongAction }: SongRowProps): ReactElement {
   const question = useRemovalQuestion();
+  const libraryVersionQuestion = useRemovalQuestion();
   const removeButtonRef = useRef<HTMLButtonElement>(null);
+  const libraryVersionButtonRef = useRef<HTMLButtonElement>(null);
   const handleAction = (action: SongAction): void => { onSongAction({ librarySongId: row.librarySongId, action }); };
   const handleStatusAction = (action: SongAction): void => {
     if (action === 'remove-from-game' && row.removal) {
       question.open(row.removal);
       return;
     }
+    if (action === 'replace-with-dancedance') {
+      libraryVersionQuestion.open(undefined);
+      return;
+    }
     question.close();
+    libraryVersionQuestion.close();
+    handleAction(action);
+  };
+  const answerLibraryVersionQuestion = (action: SongAction): void => {
+    libraryVersionQuestion.close();
+    libraryVersionButtonRef.current?.focus();
     handleAction(action);
   };
   const closeQuestion = (): void => {
@@ -51,6 +64,7 @@ export function SongRow({ row, isSelected, isSyncing, onOpenDetails, onSongActio
   };
   // A row that no longer offers the removal (the song is back in the library, or is kept) has nothing to ask.
   const isAsking = question.isOpen && getOfferedActions(row).includes('remove-from-game');
+  const isAskingForLibraryVersion = libraryVersionQuestion.isOpen && getOfferedActions(row).includes('replace-with-dancedance');
   const openDetails = (): void => { onOpenDetails(row.librarySongId); };
   return (
     <li className={joinClassNames('sv-sync-song-row', isSelected && 'sv-sync-song-row--selected', row.status === 'removed-from-library' && 'sv-sync-song-row--gone', row.version && 'sv-sync-song-row--versions')} title={getHelpText(row)}>
@@ -63,7 +77,7 @@ export function SongRow({ row, isSelected, isSyncing, onOpenDetails, onSongActio
       )}
       <DifficultyLevelBadges levels={row.levels} />
       <div className="sv-sync-song-status">
-        {row.progress ? <SongProgress progress={row.progress} /> : <SongStatus row={row} isSyncing={isSyncing} removeButtonRef={removeButtonRef} onAction={handleStatusAction} />}
+        {row.progress ? <SongProgress progress={row.progress} /> : <SongStatus row={row} isSyncing={isSyncing} removeButtonRef={removeButtonRef} libraryVersionButtonRef={libraryVersionButtonRef} onAction={handleStatusAction} />}
       </div>
       <SongAudioSourceLabel audioSource={row.audioSource} className="sv-sync-song-column--source" />
       <div className="sv-sync-song-hover-actions sv-sync-song-column--actions">
@@ -76,6 +90,7 @@ export function SongRow({ row, isSelected, isSyncing, onOpenDetails, onSongActio
         </button>
       </div>
       {isAsking && question.removal && <RemoveSongQuestion song={row} gameFolderPath={question.removal.gameFolderPath} removal={question.removal} onRemove={() => { closeQuestion(); handleAction('remove-from-game'); }} onCancel={closeQuestion} />}
+      {isAskingForLibraryVersion && <LibraryVersionQuestion songTitle={row.title} onUseLibraryVersion={() => { answerLibraryVersionQuestion('replace-with-dancedance'); }} onKeepMine={() => { answerLibraryVersionQuestion('keep-mine'); }} />}
     </li>
   );
 }
@@ -95,8 +110,8 @@ function getHelpText(row: SongRowView): string | undefined {
 }
 
 /** The words on the button come first, so a player who speaks to the computer can say what they see. */
-function getActionLabelWithVersion({ action, row }: { action: SongAction; row: SongRowView }): string {
-  return `${SONG_ACTION_LABELS[action].replace('…', '')}, ${getSongNameWithVersion(row)}`;
+function getActionLabelWithVersion({ action, row, label = SONG_ACTION_LABELS[action] }: { action: SongAction; row: SongRowView; label?: string }): string {
+  return `${label.replace('…', '')}, ${getSongNameWithVersion(row)}`;
 }
 
 function getOfferedActions(row: SongRowView): readonly SongAction[] {
@@ -107,22 +122,28 @@ interface SongStatusProps {
   row: SongRowView;
   isSyncing: boolean;
   removeButtonRef: RefObject<HTMLButtonElement | null>;
+  libraryVersionButtonRef: RefObject<HTMLButtonElement | null>;
   onAction: (action: SongAction) => void;
 }
 
-function SongStatus({ row, isSyncing, removeButtonRef, onAction }: SongStatusProps): ReactElement {
+function SongStatus({ row, isSyncing, removeButtonRef, libraryVersionButtonRef, onAction }: SongStatusProps): ReactElement {
   const actions = isSyncing ? [] : getOfferedActions(row);
+  const buttonRefsByAction: Partial<Record<SongAction, RefObject<HTMLButtonElement | null>>> = { 'remove-from-game': removeButtonRef, 'replace-with-dancedance': libraryVersionButtonRef };
+  // Why it couldn't sync and trying again are one line; a longer note of another status stands under its choices.
+  const isNoteBesideActions = row.status === 'could-not-sync';
   return (
     <>
       <StatusChip status={row.status} />
-      {actions.length > 0 && (
+      {(actions.length > 0 || (isNoteBesideActions && row.note)) && (
         <span className="sv-sync-status-actions">
-          {actions.map((action) => (
-            <button key={action} ref={action === 'remove-from-game' ? removeButtonRef : undefined} className="sv-sync-link-button sv-sync-link-button--tiny" type="button" aria-label={row.version && getActionLabelWithVersion({ action, row })} onClick={() => { onAction(action); }}>{SONG_ACTION_LABELS[action]}</button>
-          ))}
+          {isNoteBesideActions && row.note && <span className="sv-sync-small sv-sync-muted">{row.note}</span>}
+          {actions.map((action) => {
+            const label = getStatusActionLabel({ status: row.status, action });
+            return <button key={action} ref={buttonRefsByAction[action]} className="sv-sync-link-button sv-sync-link-button--tiny" type="button" aria-label={row.version && getActionLabelWithVersion({ action, row, label })} onClick={() => { onAction(action); }}>{label}</button>;
+          })}
         </span>
       )}
-      {row.note && <span className="sv-sync-small sv-sync-muted">{row.note}</span>}
+      {!isNoteBesideActions && row.note && <span className="sv-sync-small sv-sync-muted">{row.note}</span>}
     </>
   );
 }

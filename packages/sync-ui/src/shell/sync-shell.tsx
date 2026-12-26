@@ -1,12 +1,14 @@
 import type { ReactElement, ReactNode } from 'react';
 import { Icon } from '../icons/icon';
+import { SYNC_FAULT_TITLES } from '../faults/sync-fault-words';
 import { APP_NAME } from '../shared/brand-names';
 import { joinClassNames } from '../shared/class-names';
 import type { ConnectedGameView, SyncPlatform, SyncScreen, TrayStatus } from '../sync-ui-types';
 import { SyncNavigation } from './sync-navigation';
 import { SyncPageHeader, type AboutSyncLinkView } from './sync-page-header';
 
-const TRAY_STATUS_LABELS: Readonly<Record<TrayStatus, string>> = { 'synced': 'Synced', 'syncing': 'Syncing…', 'needs-attention': 'Needs attention', 'paused': 'Paused' };
+/** Also what the app's tray icon says. */
+export const TRAY_STATUS_LABELS: Readonly<Record<TrayStatus, string>> = { 'synced': 'Synced', 'syncing': 'Syncing…', 'needs-attention': 'Needs attention', 'paused': 'Paused', ...SYNC_FAULT_TITLES };
 
 export interface DesktopSidebarView {
   game: ConnectedGameView | null;

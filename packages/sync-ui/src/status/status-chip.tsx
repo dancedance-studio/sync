@@ -1,12 +1,12 @@
-import type { SongSyncStatus } from '@dancedance/sync-core';
 import type { ReactElement } from 'react';
 import { Icon } from '../icons/icon';
 import { joinClassNames } from '../shared/class-names';
 import { FourArrowLoader } from '../shared/four-arrow-loader';
+import type { SongRowStatus } from '../sync-ui-types';
 import { getStatusToneClassName, SONG_STATUS_DISPLAYS } from './song-status';
 
 export interface StatusChipProps {
-  status: SongSyncStatus;
+  status: SongRowStatus;
   isSmall?: boolean;
 }
 

@@ -1,5 +1,6 @@
 /** Builds what the screens show about party lists' folders; shared by the website and the desktop app. */
-import { getPartyFolders, type InstalledSongsRecord, type PartyFolder, type PartyFolderPlan, type SongSyncStatus, type SyncPartyList } from '@dancedance/sync-core';
+import { getPartyFolders, type InstalledSongsRecord, type PartyFolder, type PartyFolderPlan, type SongFailure, type SongPlan, type SongSyncStatus, type SyncPartyList } from '@dancedance/sync-core';
+import { getFailedSongsGroupTitle } from '../faults/sync-fault-words';
 import type { LayoutPreview, PartyFolderView } from '../sync-ui-types';
 
 const IN_GAME_STATUSES: ReadonlySet<SongSyncStatus> = new Set(['synced', 'update-available', 'you-edited-this']);
@@ -15,29 +16,55 @@ export interface PartyFolderViewInput {
   partyLists: readonly SyncPartyList[] | null;
   record: InstalledSongsRecord;
   now: Date;
+  /** What the last sync couldn't bring (SyncOutcome.songFailures). */
+  songFailures?: readonly SongFailure[];
+  /** While a sync runs its songs aren't counted as failed. Missing: none runs. */
+  isSyncing?: boolean;
 }
 
 /** Every party folder in the game, and every synced list, even before its first song is in. */
 export function buildPartyFolderViews(input: PartyFolderViewInput): PartyFolderView[] {
   if (!input.partyFolderPlans) return getPartyFolders(input.record).map((partyFolder) => buildRecordedFolderView(partyFolder));
-  const endsAtById = new Map((input.partyLists ?? []).map((partyList) => [partyList.partyListId, partyList.endsAt]));
+  const partyListsById = new Map((input.partyLists ?? []).map((partyList) => [partyList.partyListId, partyList]));
   return input.partyFolderPlans
     .filter((folderPlan) => folderPlan.isSynced || folderPlan.songPlans.length > 0)
-    .map((folderPlan) => buildPlannedFolderView({ folderPlan, endsAt: endsAtById.get(folderPlan.partyListId) ?? null, now: input.now }));
+    .map((folderPlan) => buildPlannedFolderView({ folderPlan, partyList: partyListsById.get(folderPlan.partyListId), input }));
 }
 
-function buildPlannedFolderView({ folderPlan, endsAt, now }: { folderPlan: PartyFolderPlan; endsAt: string | null; now: Date }): PartyFolderView {
-  const inGameCount = folderPlan.songPlans.filter((songPlan) => IN_GAME_STATUSES.has(songPlan.status)).length;
-  const needsAudioCount = folderPlan.songPlans.filter((songPlan) => NEEDS_AUDIO_STATUSES.has(songPlan.status)).length;
+function buildPlannedFolderView({ folderPlan, partyList, input }: { folderPlan: PartyFolderPlan; partyList: SyncPartyList | undefined; input: PartyFolderViewInput }): PartyFolderView {
+  const failedSongIds = new Set((input.songFailures ?? []).filter((failure) => failure.partyListId === folderPlan.partyListId).map((failure) => failure.librarySongId));
+  const inGameCount = folderPlan.songPlans.filter(isCopyInGame).length;
+  const needsAudioCount = folderPlan.songPlans.filter((songPlan) => NEEDS_AUDIO_STATUSES.has(songPlan.status) && !failedSongIds.has(songPlan.librarySongId)).length;
+  const songsWithOwnSteps = getSongsWithOwnSteps({ folderPlan, partyList });
+  const needsYouTexts = [
+    ...(failedSongIds.size === 0 || input.isSyncing === true ? [] : [getFailedSongsGroupTitle(failedSongIds.size)]),
+    ...(needsAudioCount === 0 ? [] : [`${String(needsAudioCount)} ${needsAudioCount === 1 ? 'needs' : 'need'} audio`]),
+  ];
   return {
     partyListId: folderPlan.partyListId,
     listName: folderPlan.listName,
     folderText: `Songs/${folderPlan.groupName}`,
     songCountText: folderPlan.isSynced && folderPlan.songPlans.length === 0 ? 'No ready songs yet' : describeSongsInGame(inGameCount),
-    needsYouText: needsAudioCount === 0 ? null : `${String(needsAudioCount)} ${needsAudioCount === 1 ? 'needs' : 'need'} audio`,
-    endsText: folderPlan.isSynced ? getPartyListEndText({ endsAt, now }) : null,
+    needsYouText: needsYouTexts.length === 0 ? null : needsYouTexts.join(' · '),
+    endsText: folderPlan.isSynced ? getPartyListEndText({ endsAt: partyList?.endsAt ?? null, now: input.now }) : null,
     isLeaving: !folderPlan.isSynced,
+    ...(folderPlan.isSynced && songsWithOwnSteps.length > 0 ? { songsWithOwnSteps } : {}),
   };
+}
+
+/** A copy whose update waits or failed is in the game all the same; only a new one isn't. */
+function isCopyInGame({ status, actions }: SongPlan): boolean {
+  return IN_GAME_STATUSES.has(status) || (status === 'syncing' && !actions.some((action) => action.kind === 'add'));
+}
+
+/** Without the songs superstep hides: it has no steps to give for them, so there is nothing to choose. */
+function getSongsWithOwnSteps({ folderPlan, partyList }: { folderPlan: PartyFolderPlan; partyList: SyncPartyList | undefined }): { librarySongId: string; title: string }[] {
+  const editedSongIds = new Set(folderPlan.songPlans.filter((songPlan) => songPlan.status === 'you-edited-this').map((songPlan) => songPlan.librarySongId));
+  const titlesById = new Map((partyList?.songs ?? []).filter((song) => !song.hidden).map((song) => [song.librarySongId, song.title]));
+  return [...editedSongIds].flatMap((librarySongId) => {
+    const title = titlesById.get(librarySongId);
+    return title === undefined ? [] : [{ librarySongId, title }];
+  });
 }
 
 /** The site didn't say this time, so the folder is shown as the last sync left it. */

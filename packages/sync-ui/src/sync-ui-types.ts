@@ -1,4 +1,4 @@
-import type { FolderLayout, GeneratorDifficulty, SongSourceInput, SongSyncStatus, SongVersionWords, LibrarySongChoice, VersionWithdrawal } from '@dancedance/sync-core';
+import type { FolderLayout, GeneratorDifficulty, SongFailureReason, SongSourceInput, SongSyncStatus, SongVersionWords, LibrarySongChoice, VersionWithdrawal } from '@dancedance/sync-core';
 
 /** The website shows browser permission prompts; the desktop app has a tray and background sync. */
 export type SyncPlatform = 'website' | 'desktop';
@@ -22,6 +22,16 @@ export type SongSyncProgress = { kind: 'working'; step: SongSyncStep } | { kind:
 
 export type SongAction = 'sync' | 'choose-audio' | 'use-different-file' | 'update' | 'keep-mine' | 'replace-with-dancedance' | 'remove-from-game' | 'keep-in-game';
 
+/** A song's status on the screen: the plan's, or that the last sync couldn't bring it and none runs now. */
+export type SongRowStatus = SongSyncStatus | 'could-not-sync';
+
+/** Why a song says "Couldn’t sync", and what the game has of it. */
+export interface SongFailureView {
+  reason: SongFailureReason;
+  /** The steps from before are still in the game. */
+  isInGame: boolean;
+}
+
 export interface SongRowView {
   librarySongId: string;
   title: string;
@@ -29,7 +39,9 @@ export interface SongRowView {
   genre: string | null;
   coverArtUrl: string | null;
   levels: DifficultyLevels;
-  status: SongSyncStatus;
+  status: SongRowStatus;
+  /** Set with the status 'could-not-sync'. */
+  failure?: SongFailureView;
   audioSource: SongAudioSource;
   /** When the song was added to the library (milliseconds since 1970), for the "Recently added" sort. */
   addedAt: number;
@@ -121,7 +133,7 @@ export interface PickedFileView {
   librarySongId: string;
   title: string;
   fileName: string;
-  status: SongSyncStatus;
+  status: SongRowStatus;
 }
 
 export type AddonHealth = { kind: 'working'; note: string } | { kind: 'not-answering'; note: string };
@@ -203,7 +215,9 @@ export type LayoutPreviewsByLayout = Readonly<Record<FolderLayout, LayoutPreview
 export type ActivityKind =
   | 'sync-finished' | 'added' | 'updated' | 'lined-up' | 'no-audio' | 'different-edit' | 'removed' | 'kept-edits' | 'addon-not-answering' | 'moved' | 'connected' | 'write-failed'
   /** Making a song with a generator: started or still going, in the game (or the library), stopped by a problem, cancelled. */
-  | 'generating' | 'generated' | 'generate-failed' | 'generate-cancelled';
+  | 'generating' | 'generated' | 'generate-failed' | 'generate-cancelled'
+  /** Songs superstep's answer stopped, and superstep not answering or answering with an error to all of it. */
+  | 'could-not-sync' | 'no-answer' | 'our-error';
 
 export interface ActivityEntryView {
   entryId: string;
@@ -217,7 +231,8 @@ export interface ActivityEntryView {
   version?: { makerName: string | null; labelText: string | null };
   textAfter: string;
   summaryText: string;
-  details: readonly { label: string; value: string }[];
+  /** names: the songs a value is about, each on its own line under it. */
+  details: readonly { label: string; value: string; names?: readonly string[] }[];
 }
 
 /** A party list's folder in the game, as the Songs screen lists it. */
@@ -234,9 +249,12 @@ export interface PartyFolderView {
   endsText: string | null;
   /** The list ended, was deleted or isn't synced any more: the folder goes on this sync or the next. */
   isLeaving: boolean;
+  /** The copies that keep the player's own steps, and could have the library's instead. Missing: none. */
+  songsWithOwnSteps?: readonly { librarySongId: string; title: string }[];
 }
 
-export type TrayStatus = 'synced' | 'syncing' | 'needs-attention' | 'paused';
+/** 'no-answer' and 'our-error': superstep couldn't be read, the same two reasons as SyncFaultReason. */
+export type TrayStatus = 'synced' | 'syncing' | 'needs-attention' | 'paused' | 'no-answer' | 'our-error';
 
 /** Where the installed app is with new versions, as Options shows it. Only a check the player started can fail out loud. */
 export type UpdateCheckView =

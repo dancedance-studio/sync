@@ -1,10 +1,9 @@
-import type { SongSyncStatus } from '@dancedance/sync-core';
-import type { SongRowView } from '../sync-ui-types';
+import type { SongRowStatus, SongRowView } from '../sync-ui-types';
 
 export type SongSortOrder = 'recently-added' | 'title' | 'artist';
 
 export interface SongFilters {
-  status: SongSyncStatus | null;
+  status: SongRowStatus | null;
   genre: string | null;
   artist: string | null;
   searchText: string;
@@ -34,8 +33,8 @@ export function hasActiveFilters(filters: SongFilters): boolean {
   return filters.status !== null || filters.genre !== null || filters.artist !== null || filters.searchText.trim() !== '';
 }
 
-export function getSongCountsByStatus(rows: readonly SongRowView[]): Map<SongSyncStatus, number> {
-  const countsByStatus = new Map<SongSyncStatus, number>();
+export function getSongCountsByStatus(rows: readonly SongRowView[]): Map<SongRowStatus, number> {
+  const countsByStatus = new Map<SongRowStatus, number>();
   for (const row of rows) countsByStatus.set(row.status, (countsByStatus.get(row.status) ?? 0) + 1);
   return countsByStatus;
 }
