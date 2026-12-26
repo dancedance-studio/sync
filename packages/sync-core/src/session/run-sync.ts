@@ -7,17 +7,21 @@ import { getPlayerGroupNames } from '../layout/player-groups';
 import { checkInstalledSongs, type InstalledSongCheck } from '../ownership/installed-song-check';
 import type { InstalledSongsRecord } from '../ownership/installed-songs';
 import { checkPartyFolders, getOwnSongFolderKeys, type PartyFolderCheck } from '../ownership/party-folders';
-import { HttpRequestError, type HttpClient } from '../network/http-client';
+import type { HttpClient } from '../network/http-client';
+import { getSyncFaultReasonOrNull, SYNC_FAULT_MESSAGES } from '../network/sync-fault-reason';
 import type { AudioMatch, PlayerChoices, SyncPlan } from '../planner/sync-plan-types';
 import { buildSyncPlan } from '../planner/sync-planner';
 import { buildKnownSong, withKnownSongs, withoutWithdrawnMakers, type KnownSong } from '../song-versions/known-song';
+import { getVersionsInGame } from '../song-versions/versions-in-game';
 import { buildWithdrawalsBySongId, type VersionWithdrawal, type WithdrawnSongIds } from '../song-versions/version-withdrawal';
 import type { SongsFolder } from '../songs-folder/songs-folder';
 import { buildSongsPath, getNameKey } from '../songs-folder/songs-path';
-import { DancedanceApiError, SignedOutError, type SyncPartyList, type LibrarySongDetails } from '../dancedance-api/dancedance-api-types';
+import { SignedOutError, type SyncPartyList, type LibrarySongDetails } from '../dancedance-api/dancedance-api-types';
 import { buildAddonSongFacts } from '../dancedance-api/dancedance-client';
 import { recoverInterruptedWrites } from '../writing/interrupted-writes';
-import type { LibraryFiles } from '../writing/song-writer';
+import { buildActivitySongOrNull } from '../song-versions/activity-song';
+import type { LibraryFiles, SongWriterDependencies } from '../writing/song-writer';
+import { getSongFailures, type SongFailure } from './song-failures';
 import { carryOutSyncPlan, type ActivityEvent, type SyncProgress } from '../writing/sync-executor';
 
 /** Where the player's installed-songs record is kept: IndexedDB on the website, a JSON file in the app. */
@@ -51,6 +55,8 @@ export interface SyncPorts {
    * Only then does Sync remove hidden folders that a cut-off sync left behind; leave it out when it isn't certain.
    */
   isOnlySync?: boolean;
+  /** The error a song failed with, as it came, for a log that support reads; it can hold web addresses. */
+  onSongFailure?: SongWriterDependencies['onSongFailure'];
 }
 
 export interface SyncSettings {
@@ -71,6 +77,8 @@ export interface SyncOutcome {
   /** The plan as it stands after the sync: every song's status now. */
   finalPlan: SyncPlan;
   audioResultsBySongId: ReadonlyMap<string, AudioSearchResult>;
+  /** The copies this sync left undone, for their rows and the head; missing from outcomes made without them. */
+  songFailures?: readonly SongFailure[];
   events: ActivityEvent[];
   record: InstalledSongsRecord;
   /**
@@ -101,14 +109,26 @@ export async function runSync({ ports, settings: givenSettings, onPhase }: { por
   const settings: SyncSettings = { ...givenSettings, choices: withStepsKeys({ choices: givenSettings.choices, checks }) };
   const partyFolderChecks = await checkPartyFolders({ songsFolder: ports.songsFolder, record });
   const songsNeedingAudio = getSongsNeedingAudio({ librarySongs, partyLists, checks, partyFolderChecks });
-  const audioResultsBySongId = await findAudioForSongsThatNeedIt({ ports, settings, songsNeedingAudio, onPhase });
+  const { audioResultsBySongId, unansweredSongIds } = await findAudioForSongsThatNeedIt({ ports, settings, songsNeedingAudio, onPhase });
   const plan = await buildPlan({ ports, settings, songs, record, checks, partyFolderChecks, audioResultsBySongId });
-  const result = await carryOutSyncPlan({ plan, record, dependencies: { songsFolder: ports.songsFolder, libraryFiles: ports.library, createId: ports.createId, getNow: ports.getNow, getKnownSong }, onRecordChange: (changed) => ports.recordStore.save(changed), onWriteStart: (changed) => ports.recordStore.save(changed), onProgress: (progress) => onPhase?.({ kind: 'writing', progress }) });
+  const result = await carryOutSyncPlan({ plan, record, dependencies: { songsFolder: ports.songsFolder, libraryFiles: ports.library, createId: ports.createId, getNow: ports.getNow, getKnownSong, onSongFailure: ports.onSongFailure }, onRecordChange: (changed) => ports.recordStore.save(changed), onWriteStart: (changed) => ports.recordStore.save(changed), onProgress: (progress) => onPhase?.({ kind: 'writing', progress }) });
   await ports.recordStore.save(result.record);
   const finalChecks = await checkInstalledSongs({ songsFolder: ports.songsFolder, record: result.record });
   const finalPartyFolderChecks = await checkPartyFolders({ songsFolder: ports.songsFolder, record: result.record });
   const finalPlan = await buildPlan({ ports, settings, songs, record: result.record, checks: finalChecks, partyFolderChecks: finalPartyFolderChecks, audioResultsBySongId });
-  return { librarySongs, partyLists, finalPlan, audioResultsBySongId, events: result.events, record: result.record, withdrawalsBySongId };
+  const events = [...buildUnansweredSongEvents({ unansweredSongIds, record, finalPlan, getKnownSong, at: ports.getNow() }), ...result.events];
+  return { librarySongs, partyLists, finalPlan, audioResultsBySongId, songFailures: getSongFailures({ events, finalPlan, unansweredSongIds }), events, record: result.record, withdrawalsBySongId };
+}
+
+/** The writer never got to these songs, so their Activity lines are made here. */
+function buildUnansweredSongEvents({ unansweredSongIds, record, finalPlan, getKnownSong, at }: { unansweredSongIds: ReadonlySet<string>; record: InstalledSongsRecord; finalPlan: SyncPlan; getKnownSong: (librarySongId: string) => KnownSong | undefined; at: string }): ActivityEvent[] {
+  const versionsInGame = getVersionsInGame(record);
+  const layoutSongIds = new Set(finalPlan.songPlans.map((songPlan) => songPlan.librarySongId));
+  return [...unansweredSongIds].map((librarySongId) => {
+    const song = buildActivitySongOrNull({ librarySongId, song: getKnownSong(librarySongId), folderName: undefined, versionsInGame });
+    const partyListId = layoutSongIds.has(librarySongId) ? undefined : finalPlan.partyFolderPlans?.find(({ songPlans }) => songPlans.some((songPlan) => songPlan.librarySongId === librarySongId))?.partyListId;
+    return { librarySongId, kind: 'failed', at, folderPath: [], failure: 'download-failed', message: SYNC_FAULT_MESSAGES['our-error'], reason: 'our-error', isInGame: false, ...(partyListId === undefined ? {} : { partyListId }), ...(song ? { song } : {}) };
+  });
 }
 
 /** A press that came without its steps is about the ones at the start of the sync, never about an edit made during it. */
@@ -181,20 +201,32 @@ function getInstalledSongIds(checks: readonly InstalledSongCheck[]): Set<string>
   return new Set(checks.filter((check) => check.state === 'intact' || check.state === 'edited').map((check) => check.installedSong.librarySongId));
 }
 
-async function findAudioForSongsThatNeedIt(options: { ports: SyncPorts; settings: SyncSettings; songsNeedingAudio: readonly LibrarySongDetails[]; onPhase?: (phase: SyncPhase) => void }): Promise<Map<string, AudioSearchResult>> {
-  const { songsNeedingAudio } = options;
-  const resultsBySongId = new Map<string, AudioSearchResult>();
-  for (const [index, song] of songsNeedingAudio.entries()) {
-    options.onPhase?.({ kind: 'finding-audio', librarySongId: song.librarySongId, doneSongCount: index, totalSongCount: songsNeedingAudio.length });
-    resultsBySongId.set(song.librarySongId, await findAudioForLibrarySong({ ports: options.ports, settings: options.settings, song }));
-  }
-  return resultsBySongId;
+interface AudioSearchResults {
+  audioResultsBySongId: Map<string, AudioSearchResult>;
+  /** The songs superstep gave an error for, so nobody could look for their audio. */
+  unansweredSongIds: Set<string>;
 }
 
-async function findAudioForLibrarySong({ ports, settings, song }: { ports: SyncPorts; settings: SyncSettings; song: LibrarySongDetails }): Promise<AudioSearchResult> {
+async function findAudioForSongsThatNeedIt(options: { ports: SyncPorts; settings: SyncSettings; songsNeedingAudio: readonly LibrarySongDetails[]; onPhase?: (phase: SyncPhase) => void }): Promise<AudioSearchResults> {
+  const { songsNeedingAudio } = options;
+  const audioResultsBySongId = new Map<string, AudioSearchResult>();
+  const unansweredSongIds = new Set<string>();
+  for (const [index, song] of songsNeedingAudio.entries()) {
+    options.onPhase?.({ kind: 'finding-audio', librarySongId: song.librarySongId, doneSongCount: index, totalSongCount: songsNeedingAudio.length });
+    const result = await findAudioForLibrarySong({ ports: options.ports, settings: options.settings, song, onUnanswered: () => { unansweredSongIds.add(song.librarySongId); } });
+    audioResultsBySongId.set(song.librarySongId, result);
+  }
+  return { audioResultsBySongId, unansweredSongIds };
+}
+
+async function findAudioForLibrarySong({ ports, settings, song, onUnanswered }: { ports: SyncPorts; settings: SyncSettings; song: LibrarySongDetails; onUnanswered: () => void }): Promise<AudioSearchResult> {
   if (!song.hasFingerprint) return { match: { kind: 'not-found', isWaitingForAddon: false }, addonMessages: ['superstep has no sound fingerprint for this song yet, so its audio can’t be checked.'], pageLinks: [] };
   const fingerprint = await fetchFingerprintOrFailure({ library: ports.library, librarySongId: song.librarySongId });
-  if (fingerprint instanceof Error) return { match: { kind: 'not-found', isWaitingForAddon: false }, addonMessages: [fingerprint.message], pageLinks: [] };
+  if (fingerprint instanceof Error) {
+    onUnanswered();
+    ports.onSongFailure?.({ librarySongId: song.librarySongId, error: fingerprint });
+    return { match: { kind: 'not-found', isWaitingForAddon: false }, addonMessages: [fingerprint.message], pageLinks: [] };
+  }
   return findAudioForSong({
     song: { librarySongId: song.librarySongId, ...buildAddonSongFacts(song) },
     pickedSourceId: settings.pickedSourceIdsBySongId.get(song.librarySongId) ?? null,
@@ -214,7 +246,7 @@ async function fetchFingerprintOrFailure({ library, librarySongId }: { library: 
   try {
     return await library.fetchFingerprint(librarySongId);
   } catch (error) {
-    if (error instanceof DancedanceApiError || (error instanceof HttpRequestError && error.failure === 'too-large')) return error;
+    if (error instanceof Error && getSyncFaultReasonOrNull(error) === 'our-error') return error;
     throw error;
   }
 }

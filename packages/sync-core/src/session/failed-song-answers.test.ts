@@ -28,7 +28,7 @@ describe('a song whose answer fails while Sync looks for audio', () => {
     for (const song of game.library.songs) game.library.failuresBySongId.set(song.librarySongId, MISSING_SONG);
     const outcome = await game.sync();
     expect(await game.songsFolder.readText(['superstep', 'Night Drive', 'Night Drive.ssc'])).toContain('#VERSIONTAG:v1;');
-    expect(outcome.events).toMatchObject([{ librarySongId: NIGHT_DRIVE.librarySongId, kind: 'failed', failure: 'download-failed' }]);
+    expect(outcome.events.map(({ librarySongId, kind, failure }) => [librarySongId, kind, failure])).toEqual([[HARBOR_LIGHTS.librarySongId, 'failed', 'download-failed'], [NIGHT_DRIVE.librarySongId, 'failed', 'download-failed']]);
     expect(outcome.record.installedSongs.map((song) => song.chartVersion)).toEqual(['v1']);
   });
 

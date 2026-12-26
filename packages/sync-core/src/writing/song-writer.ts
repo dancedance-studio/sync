@@ -1,9 +1,11 @@
 import { getChartHash } from '../ownership/chart-hash';
 import { checkInstalledSong, type InstalledSongCheck } from '../ownership/installed-song-check';
 import type { InstalledSong } from '../ownership/installed-songs';
+import { getSyncFaultReasonOrNull, SYNC_FAULT_MESSAGES } from '../network/sync-fault-reason';
 import type { StartedWrite } from '../ownership/started-writes';
 import { getStepsKey } from '../ownership/steps-key';
 import { buildSongFolderMarkerText, SONG_FOLDER_MARKER_FILE_NAME } from '../ownership/song-folder-marker';
+import { SignedOutError } from '../dancedance-api/dancedance-api-types';
 import type { SyncAction } from '../planner/sync-plan-types';
 import type { KnownSong } from '../song-versions/known-song';
 import { buildPlayerSsc } from '../ssc/player-ssc';
@@ -40,6 +42,8 @@ export interface SongWriterDependencies {
   getKnownSong?: (librarySongId: string) => KnownSong | undefined;
   /** Saves the note about a change just before the change is made, so a sync that is cut off can be put right later. */
   onWriteStart?: (startedWrite: StartedWrite) => Promise<void>;
+  /** The error as it came, for a log that support reads; it can hold web addresses, so it is never for the screen. */
+  onSongFailure?: (failure: { librarySongId: string; error: Error }) => void;
 }
 
 type AddAction = Extract<SyncAction, { kind: 'add' }>;
@@ -154,8 +158,14 @@ async function fetchFiles({ dependencies, librarySongId, chartVersion }: { depen
   try {
     return await dependencies.libraryFiles.fetchSongFiles({ librarySongId, chartVersion });
   } catch (error) {
-    throw new SongWriteError({ failure: 'download-failed', message: 'The steps couldn’t be downloaded from superstep. Check your internet connection and sync again.', cause: error });
+    throw new SongWriteError({ failure: 'download-failed', message: getDownloadFailedMessage(error), cause: error });
   }
+}
+
+function getDownloadFailedMessage(error: unknown): string {
+  const reason = getSyncFaultReasonOrNull(error);
+  if (reason !== null) return SYNC_FAULT_MESSAGES[reason];
+  return error instanceof SignedOutError ? error.message : 'The steps couldn’t be downloaded from superstep. Sync again.';
 }
 
 async function writeImages({ songsFolder, folder, files }: { songsFolder: SongsFolder; folder: SongsPath; files: SongFiles }): Promise<void> {

@@ -1,5 +1,6 @@
 import { findInstalledSong, withInstalledSong, withOwnedGroup, withoutInstalledSong, type InstalledSong, type InstalledSongsRecord } from '../ownership/installed-songs';
 import { buildPartyFolderSongsRecord, findPartyFolder, getPartyFolders, withPartyFolder, type PartyFolder } from '../ownership/party-folders';
+import { getSyncFaultReasonOrNull, type SyncFaultReason } from '../network/sync-fault-reason';
 import { getStartedWrites, withStartedWrites } from '../ownership/started-writes';
 import type { PartyFolderPlan, SongPlan, SyncAction, SyncPlan } from '../planner/sync-plan-types';
 import { buildActivitySongOrNull, type ActivitySong } from '../song-versions/activity-song';
@@ -18,6 +19,10 @@ export interface ActivityEvent {
   folderPath: readonly string[];
   failure?: SongWriteFailure;
   message?: string;
+  /** Set for a failed song when the fault was superstep's answer, or that there was none. */
+  reason?: SyncFaultReason;
+  /** Set with reason: an older copy of the song is in the game and stayed as it was. */
+  isInGame?: boolean;
   /** Set for a copy in a party list's folder; the song may also have a folder of its own in the layout. */
   partyListId?: string;
   /** The song's name and version as they were then. Missing in lines from before Sync kept them. */
@@ -75,7 +80,7 @@ export async function carryOutSyncPlan(options: {
 }
 
 /** Named with the versions that were in the game at that moment; the song itself never counts as another version. */
-function withActivitySong({ events, record, dependencies }: { events: readonly ActivityEvent[]; record: InstalledSongsRecord; dependencies: SongWriterDependencies }): ActivityEvent[] {
+export function withActivitySong({ events, record, dependencies }: { events: readonly ActivityEvent[]; record: InstalledSongsRecord; dependencies: Pick<SongWriterDependencies, 'getKnownSong'> }): ActivityEvent[] {
   if (events.length === 0) return [];
   const versionsInGame = getVersionsInGame(record);
   return events.map((event) => {
@@ -137,7 +142,9 @@ async function carryOutSongPlan({ songPlan, record, dependencies }: { songPlan: 
       if (action.kind !== 'forget') events.push(buildSuccessEvent({ action, record: currentRecord, at: dependencies.getNow() }));
     } catch (error) {
       const writeError = toSongWriteError(error);
-      events.push({ librarySongId: songPlan.librarySongId, kind: 'failed', at: dependencies.getNow(), folderPath: getActionPath(action), failure: writeError.failure, message: writeError.message });
+      const reason = getSyncFaultReasonOrNull(writeError);
+      events.push({ librarySongId: songPlan.librarySongId, kind: 'failed', at: dependencies.getNow(), folderPath: getActionPath(action), failure: writeError.failure, message: writeError.message, ...(reason === null ? {} : { reason, isInGame: action.kind !== 'add' }) });
+      dependencies.onSongFailure?.({ librarySongId: songPlan.librarySongId, error: writeError });
       break;
     }
   }
