@@ -1,5 +1,5 @@
 import { FOLDER_LAYOUTS, GENERATOR_DIFFICULTIES, type FolderLayout, type GeneratorDifficulty, type LibrarySongChoice } from '@dancedance/sync-core';
-import type { AddonInstallPreview, AddonOptionView, GeneratorInstallPreview, MakeSongRequest, ServiceLocationView, ServiceLookupRequest, SongAction, SongSourceSearchRequest, LibraryChoiceAnswer } from '@dancedance/sync-ui';
+import type { AddonInstallPreview, AddonOptionView, GeneratorInstallPreview, MakeSongRequest, PartyCopyActionRequest, ServiceLocationView, ServiceLookupRequest, SongAction, SongSourceSearchRequest, LibraryChoiceAnswer } from '@dancedance/sync-ui';
 import type { DesktopSyncBridge } from '../shared/bridge-types';
 import type { SyncController } from './sync-controller';
 
@@ -33,6 +33,7 @@ export function buildBridgeHandlers(controller: SyncController): BridgeHandlers 
     dismissFinishedSync: () => controller.dismissFinishedSync(),
     setBackgroundSync: (argument) => controller.setBackgroundSync(getBoolean(argument)),
     runSongAction: (argument) => controller.runSongAction(getSongActionRequest(argument)),
+    runPartyCopyAction: (argument) => controller.runPartyCopyAction(getPartyCopyActionRequest(argument)),
     lookUpAddon: (argument) => controller.lookUpAddon(getLookupRequest(argument)),
     installAddon: (argument) => controller.installAddon(getAddonPreview(argument)),
     setAddonEnabled: (argument) => controller.setAddonEnabled(getAddonToggle(argument)),
@@ -148,6 +149,12 @@ function getSongActionRequest(value: unknown): { librarySongId: string; action: 
   const request = getRecord(value);
   if (typeof request.action !== 'string' || !SONG_ACTIONS.includes(request.action)) throw new InvalidBridgeArgumentError('Expected a song action.');
   return { librarySongId: getText(request.librarySongId), action: request.action as SongAction };
+}
+
+function getPartyCopyActionRequest(value: unknown): PartyCopyActionRequest {
+  const request = getRecord(value);
+  if (request.action !== 'replace-with-dancedance' && request.action !== 'keep-mine') throw new InvalidBridgeArgumentError('Expected an answer about a party list’s copy.');
+  return { partyListId: getText(request.partyListId), librarySongId: getText(request.librarySongId), action: request.action };
 }
 
 function getAddonPreview(value: unknown): AddonInstallPreview {

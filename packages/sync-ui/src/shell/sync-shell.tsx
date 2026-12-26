@@ -7,8 +7,7 @@ import type { ConnectedGameView, SyncPlatform, SyncScreen, TrayStatus } from '..
 import { SyncNavigation } from './sync-navigation';
 import { SyncPageHeader, type AboutSyncLinkView } from './sync-page-header';
 
-/** Also what the app's tray icon says. */
-export const TRAY_STATUS_LABELS: Readonly<Record<TrayStatus, string>> = { 'synced': 'Synced', 'syncing': 'Syncing…', 'needs-attention': 'Needs attention', 'paused': 'Paused', ...SYNC_FAULT_TITLES };
+const TRAY_STATUS_LABELS: Readonly<Record<TrayStatus, string>> = { 'synced': 'Synced', 'syncing': 'Syncing…', 'needs-attention': 'Needs attention', 'paused': 'Paused', ...SYNC_FAULT_TITLES };
 
 export interface DesktopSidebarView {
   game: ConnectedGameView | null;
