@@ -28,6 +28,7 @@ import {
   SongsFolderError,
   SongWriteError,
   SYNC_FAULT_MESSAGES,
+  toSongWriteError,
   startDeviceSignIn,
   DancedanceClient,
   withAddonOption,
@@ -811,6 +812,7 @@ export class SyncController implements Omit<DesktopSyncBridge, 'onState'> {
   }
 
   private async handleSyncError(error: unknown): Promise<void> {
+    this.finishedSync = null;
     if (error instanceof SignedOutError) {
       await this.signOut();
       this.libraryFaultReason = null;
@@ -820,7 +822,7 @@ export class SyncController implements Omit<DesktopSyncBridge, 'onState'> {
     this.logSupportError({ subject: 'the sync stopped', error });
     const reason = getSyncFaultReasonOrNull(error);
     this.libraryFaultReason = reason;
-    if (reason === null) this.problem = error instanceof SongsFolderError || error instanceof SongWriteError ? error.message : SYNC_STOPPED_PROBLEM;
+    if (reason === null) this.problem = getSyncStoppedProblem(error);
     else await this.saveLibraryNotRead(reason);
   }
 
@@ -1096,6 +1098,12 @@ function buildPlayerChoices(settings: DesktopSettings): PlayerChoices {
 function withSettledChoices({ settings, outcome }: { settings: DesktopSettings; outcome: SyncOutcome }): DesktopSettings {
   const openChoices = getOpenChoices({ choices: buildPlayerChoices(settings), finalPlan: outcome.finalPlan });
   return { ...settings, updateSongIds: [...openChoices.updateSongIds], replaceEditedSongIds: [...openChoices.replaceEditedSongIds], removeFromGameSongIds: [...openChoices.removeFromGameSongIds], keepInGameSongIds: [...(openChoices.keepInGameSongIds ?? [])], pressedStepsKeysBySongId: Object.fromEntries(openChoices.stepsKeysBySongId ?? []), pressedPartyStepsKeysByListId: Object.fromEntries([...(openChoices.partyStepsKeysByListId ?? [])].map(([partyListId, stepsKeysBySongId]) => [partyListId, Object.fromEntries(stepsKeysBySongId)])) };
+}
+
+/** A full disk is the same to the player whether a song or one of Sync's own files didn't fit, so both say it alike. */
+function getSyncStoppedProblem(error: unknown): string {
+  if (error instanceof SongsFolderError && error.failure === 'disk-full') return toSongWriteError(error).message;
+  return error instanceof SongsFolderError || error instanceof SongWriteError ? error.message : SYNC_STOPPED_PROBLEM;
 }
 
 function delay(milliseconds: number): Promise<void> {

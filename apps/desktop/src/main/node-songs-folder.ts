@@ -172,16 +172,19 @@ export class NodeSongsFolder implements SongsFolder {
     try {
       await operation();
     } catch (error) {
-      const folderError = toSongsFolderError(error);
-      if (folderError.failure !== 'disk-full') throw folderError;
-      throw new SongsFolderError({ failure: 'disk-full', message: folderError.message, driveName: await this.getDriveNameOrNull() });
+      throw await buildWriteError({ error, folder: this.rootFolder });
     }
   }
+}
 
-  /** The real place counts: the Songs folder can be a link to another drive, or a drive letter can stand for a network folder. */
-  private async getDriveNameOrNull(): Promise<string | null> {
-    return getDriveNameOrNull(await realpath(this.rootFolder).catch(() => this.rootFolder));
-  }
+/**
+ * Why nothing could be written in `folder`; a full disk is named by its drive. The real place counts: the folder can be
+ * a link to another drive, or a drive letter can stand for a network folder.
+ */
+export async function buildWriteError({ error, folder }: { error: unknown; folder: string }): Promise<SongsFolderError> {
+  const folderError = toSongsFolderError(error);
+  if (folderError.failure !== 'disk-full') return folderError;
+  return new SongsFolderError({ failure: 'disk-full', message: folderError.message, driveName: getDriveNameOrNull(await realpath(folder).catch(() => folder)) });
 }
 
 /** "C:" for a folder on a drive of this computer; null for a network folder, and on systems without drive letters. */

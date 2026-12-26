@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildSongFolderMarkerText, getChartHash, getStepsKey, SONG_FOLDER_MARKER_FILE_NAME, SongsFolderError, type InstalledSong, type InstalledSongsRecord, type SongsPath, type StartedWrite } from '@dancedance/sync-core';
 import { buildDefaultSettings, type DesktopSettings } from './desktop-settings';
 import type { DesktopSyncState } from '../shared/bridge-types';
+import { JsonFileStore } from './json-file-store';
 import { NodeSongsFolder } from './node-songs-folder';
 import { SyncController, type SyncControllerOptions } from './sync-controller';
 
@@ -402,6 +403,32 @@ describe('a song that couldn’t sync', () => {
     const controller = await startController();
     await controller.syncNow();
     expect((await controller.getState()).activity.at(-1)).toMatchObject({ textBefore: 'Couldn’t save ', highlightedText: 'Night Drive', summaryText: 'An old sentence.' });
+  });
+});
+
+describe('a sync that stops with a problem', () => {
+  it.each([
+    ['a known drive', 'C:', 'Your disk is full. Free up space on C:, then try again.'],
+    ['no known drive', null, 'Your disk is full. Free up some space, then try again.'],
+  ])('says that the disk is full when Sync can’t save its own files, with %s, and shows no result of an earlier sync', async (_name, driveName, problem) => {
+    const controller = await startController();
+    await controller.syncNow();
+    expect(await controller.getState()).toMatchObject({ problem: null, finishedSync: { needsYouCount: 0 } });
+    vi.spyOn(JsonFileStore.prototype, 'save').mockRejectedValue(new SongsFolderError({ failure: 'disk-full', message: 'ENOSPC: no space left on device, write', driveName }));
+    await controller.syncNow();
+    expect(await controller.getState()).toMatchObject({ problem, finishedSync: null });
+    expect(supportLines.join('\n')).toContain('ENOSPC');
+    vi.restoreAllMocks();
+    await controller.syncNow();
+    expect(await controller.getState()).toMatchObject({ problem: null, finishedSync: { needsYouCount: 0 } });
+  });
+
+  it.each([['no-answer'], ['our-error']] as const)('shows no result of an earlier sync after %s either', async (reason) => {
+    const controller = await startController();
+    await controller.syncNow();
+    brokenPaths.set('', reason);
+    await controller.syncNow();
+    expect(await controller.getState()).toMatchObject({ libraryFault: { reason }, finishedSync: null });
   });
 });
 
