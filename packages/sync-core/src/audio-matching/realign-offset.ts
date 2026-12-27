@@ -5,11 +5,16 @@ const MAXIMUM_LENGTH_DIFFERENCE_SECONDS = 3;
 const MAXIMUM_SHIFT_SECONDS = 15;
 const MINIMUM_OVERLAP_SECONDS = 5;
 const STANDARD_DEVIATION_GUARD = 1e-9;
+/** Wide enough to take away what one number per frame cannot show, narrow enough to keep neighbouring notes apart. */
+const SMOOTHING_WIDTH_FRAMES = 1.5;
+const SMOOTHING_REACH_FRAMES = 5;
+/** A smoothed peak may sit this far from the sharp peak it came from; the shortest notes are further apart. */
+const SHARP_PEAK_REACH_FRAMES = 4;
 
 export interface RealignResult {
   /** How much later the music starts in the player's file than in superstep's audio (negative: earlier). */
   shiftSeconds: number;
-  /** Pearson correlation of the overlapping parts of the two envelopes at the best shift. */
+  /** Pearson correlation of the overlapping parts of the two envelopes at the best whole-frame shift. */
   correlation: number;
   isSameEdit: boolean;
 }
@@ -20,24 +25,34 @@ interface CorrelationCurve {
   getValueAtLag: (lag: number) => number;
 }
 
+interface LagRange {
+  lowestLag: number;
+  highestLag: number;
+}
+
 /**
- * Lines the player's file up with the song's fingerprint, exactly as the engine's realign_offset: standardise both
- * envelopes, find the best lag within ±15 s, refine it below one frame with a parabola, then call it the same edit
- * when the overlapping parts correlate well and the lengths nearly agree.
+ * Lines the player's file up with the song's fingerprint: standardise both envelopes, find the best lag within ±15 s,
+ * call it the same edit when the overlapping parts correlate well and the lengths nearly agree, then refine the lag
+ * below one frame with a parabola.
+ *
+ * The verdict is exactly the engine's realign_offset. The shift is the engine's too, unless the music repeats and fits
+ * better at another place between two frames: the engine looks at whole frames only, so it can be one beat or one bar
+ * off there.
  */
 export function realignOffset({ storedEnvelope, playerEnvelope, envelopeRateHertz }: { storedEnvelope: ArrayLike<number>; playerEnvelope: ArrayLike<number>; envelopeRateHertz: number }): RealignResult {
   if (storedEnvelope.length === 0 || playerEnvelope.length === 0) throw new Error('An onset envelope is empty, so the music cannot be lined up. Check that the song and the file both have sound.');
   const stored = standardize(storedEnvelope);
   const player = standardize(playerEnvelope);
   const curve = buildCorrelationCurve({ stored, player });
-  const bestLag = getBestLag({ curve, maximumLag: Math.floor(MAXIMUM_SHIFT_SECONDS * envelopeRateHertz) });
-  const correlation = getOverlapCorrelation({ stored, player, lag: bestLag, envelopeRateHertz });
+  const searchedLags = getSearchedLags({ curve, maximumLag: Math.floor(MAXIMUM_SHIFT_SECONDS * envelopeRateHertz) });
+  const wholeFrameLag = getHighestLag({ curve, ...searchedLags });
+  const correlation = getOverlapCorrelation({ stored, player, lag: wholeFrameLag, envelopeRateHertz });
   const lengthDifferenceSeconds = Math.abs(stored.length - player.length) / envelopeRateHertz;
-  return {
-    shiftSeconds: (bestLag + getPeakRefinement({ curve, lag: bestLag })) / envelopeRateHertz,
-    correlation,
-    isSameEdit: correlation >= SAME_EDIT_MINIMUM_CORRELATION && lengthDifferenceSeconds <= MAXIMUM_LENGTH_DIFFERENCE_SECONDS,
-  };
+  const isSameEdit = correlation >= SAME_EDIT_MINIMUM_CORRELATION && lengthDifferenceSeconds <= MAXIMUM_LENGTH_DIFFERENCE_SECONDS;
+  // The verdict comes first, at the highest whole frame: a right place between two frames correlates lower on whole
+  // frames, and must not turn a file that matches into another edit.
+  const bestLag = isSameEdit ? getBestLag({ curve, searchedLags }) : wholeFrameLag;
+  return { shiftSeconds: (bestLag + getPeakRefinement({ curve, lag: bestLag })) / envelopeRateHertz, correlation, isSameEdit };
 }
 
 function standardize(envelope: ArrayLike<number>): Float64Array {
@@ -56,13 +71,39 @@ function buildCorrelationCurve({ stored, player }: { stored: Float64Array; playe
     for (let index = firstStored; index < endStored; index += 1) total += (player[index + lag] ?? 0) * (stored[index] ?? 0);
     return total;
   };
-  return { storedLength: stored.length, playerLength: player.length, getValueAtLag };
+  return { storedLength: stored.length, playerLength: player.length, getValueAtLag: keepValues(getValueAtLag) };
+}
+
+/** Each lag goes over the whole song, and the peaks ask for the same lags many times. */
+function keepValues(getValueAtLag: (lag: number) => number): (lag: number) => number {
+  const valuesByLag = new Map<number, number>();
+  return (lag) => {
+    const value = valuesByLag.get(lag) ?? getValueAtLag(lag);
+    valuesByLag.set(lag, value);
+    return value;
+  };
+}
+
+function getSearchedLags({ curve, maximumLag }: { curve: CorrelationCurve; maximumLag: number }): LagRange {
+  return { lowestLag: Math.max(-(curve.storedLength - 1), -maximumLag), highestLag: Math.min(curve.playerLength - 1, maximumLag) };
+}
+
+/**
+ * The whole frame nearest to where the music fits best, also when that place falls between two frames. In music that
+ * repeats, the right place can fall between frames while the place one bar away falls on one and looks higher. The
+ * smoothed curve shows both at their true height, so it picks the place; the sharp curve then gives the frame.
+ */
+function getBestLag({ curve, searchedLags }: { curve: CorrelationCurve; searchedLags: LagRange }): number {
+  const smoothedPeakLag = getHighestLag({ curve: buildPeakHeightCurve(buildSmoothedCurve(curve)), ...searchedLags });
+  return getHighestLag({
+    curve,
+    lowestLag: Math.max(searchedLags.lowestLag, smoothedPeakLag - SHARP_PEAK_REACH_FRAMES),
+    highestLag: Math.min(searchedLags.highestLag, smoothedPeakLag + SHARP_PEAK_REACH_FRAMES),
+  });
 }
 
 /** The first highest lag, as numpy's argmax picks it. */
-function getBestLag({ curve, maximumLag }: { curve: CorrelationCurve; maximumLag: number }): number {
-  const lowestLag = Math.max(-(curve.storedLength - 1), -maximumLag);
-  const highestLag = Math.min(curve.playerLength - 1, maximumLag);
+function getHighestLag({ curve, lowestLag, highestLag }: { curve: CorrelationCurve } & LagRange): number {
   let bestLag = lowestLag;
   let bestValue = -Infinity;
   for (let lag = lowestLag; lag <= highestLag; lag += 1) {
@@ -72,6 +113,28 @@ function getBestLag({ curve, maximumLag }: { curve: CorrelationCurve; maximumLag
     bestLag = lag;
   }
   return bestLag;
+}
+
+/**
+ * Drum hits change faster than 100 frames a second can hold, so a sharp peak between two frames cannot be rebuilt from
+ * its neighbours, not even with a sinc. A Gaussian keeps only the slower part, which can.
+ */
+function buildSmoothedCurve(curve: CorrelationCurve): CorrelationCurve {
+  const offsets = Array.from({ length: 2 * SMOOTHING_REACH_FRAMES + 1 }, (_, index) => index - SMOOTHING_REACH_FRAMES);
+  const weights = offsets.map((offset) => Math.exp(-(offset ** 2) / (2 * SMOOTHING_WIDTH_FRAMES ** 2)));
+  const getValueAtLag = (lag: number): number => offsets.reduce((total, offset, index) => total + (weights[index] ?? 0) * curve.getValueAtLag(lag + offset), 0);
+  return { ...curve, getValueAtLag: keepValues(getValueAtLag) };
+}
+
+/** At a peak, the height of the parabola through it and its neighbours; everywhere else, the curve itself. */
+function buildPeakHeightCurve(curve: CorrelationCurve): CorrelationCurve {
+  const getValueAtLag = (lag: number): number => {
+    const [left, middle, right] = [curve.getValueAtLag(lag - 1), curve.getValueAtLag(lag), curve.getValueAtLag(lag + 1)];
+    const curvature = left - 2 * middle + right;
+    const isPeak = middle >= left && middle >= right && curvature < 0;
+    return isPeak ? middle - (left - right) ** 2 / (8 * curvature) : middle;
+  };
+  return { ...curve, getValueAtLag };
 }
 
 /** Sub-frame peak position from a parabola through the peak and its neighbours (−0.5 … 0.5 frames). */
