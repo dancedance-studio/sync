@@ -19,6 +19,7 @@ import type {
   MakeSongResult,
   MusicChoiceView,
   MusicFolderView,
+  PartyCopyActionRequest,
   PartyFolderView,
   PickedFileView,
   PreselectedSongView,
@@ -31,6 +32,7 @@ import type {
   SongSourceTabView,
   DancedanceGeneratorView,
   AppVersionsView,
+  SyncFaultView,
   SyncRunView,
   TrayStatus,
   LibraryChoiceAnswer,
@@ -86,6 +88,10 @@ export interface DesktopSyncState {
   /** Options: the version, and how this copy gets new ones. */
   appVersions: AppVersionsView;
   isStartWithWindowsOn: boolean;
+  /** superstep couldn't be read; set until a sync reads it again. Not in `problem`: the Songs screen has a box for it. */
+  libraryFault: SyncFaultView | null;
+  /** False until superstep said what is in the library in this run: without songs, the window doesn't know it is empty. */
+  hasLibraryAnswered: boolean;
   /** A problem the player should see now, in one sentence that says what to do. */
   problem: string | null;
 }
@@ -105,6 +111,8 @@ export interface DesktopSyncBridge {
   dismissFinishedSync(): Promise<void>;
   setBackgroundSync(isOn: boolean): Promise<void>;
   runSongAction(request: { librarySongId: string; action: SongAction }): Promise<void>;
+  /** About one party list's copy of a song, never its copies elsewhere. */
+  runPartyCopyAction(request: PartyCopyActionRequest): Promise<void>;
   /** A start command is confirmed by the player in the app's own dialog before Sync ever runs it. */
   lookUpAddon(request: ServiceLookupRequest): Promise<AddonLookupResult>;
   installAddon(preview: AddonInstallPreview): Promise<void>;
@@ -178,6 +186,7 @@ export const BRIDGE_METHOD_NAMES = [
   'dismissFinishedSync',
   'setBackgroundSync',
   'runSongAction',
+  'runPartyCopyAction',
   'lookUpAddon',
   'installAddon',
   'setAddonEnabled',

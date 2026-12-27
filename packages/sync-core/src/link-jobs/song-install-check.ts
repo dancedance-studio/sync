@@ -1,6 +1,7 @@
 import type { InstalledSong } from '../ownership/installed-songs';
 import type { SyncOutcome } from '../session/run-sync';
 import type { SongsFolder } from '../songs-folder/songs-folder';
+import type { SongWriteFailure } from '../writing/song-write-error';
 import { getPlainReasonOrNull } from './link-job-protocol';
 
 const NOT_IN_LIBRARY_REASON = 'Sync didn’t find this song in your library list. Try again in a minute.';
@@ -9,6 +10,11 @@ const STILL_GETTING_MUSIC_REASON = 'Your link addon is still getting the music. 
 const DIFFERENT_EDIT_REASON = 'The music Sync found is a different version of this song, so the steps wouldn’t line up.';
 const ADDON_DIFFERENT_EDIT_REASON = 'The music your link addon got is another version of this song, or another song.';
 const NOT_WRITTEN_REASON = 'Sync couldn’t write the song into your game folder. Try again.';
+/** The website gets these in place of the Activity's sentences, which can name a drive of the player's computer. */
+const REASONS_BY_WRITE_FAILURE: Partial<Record<SongWriteFailure, string>> = {
+  'disk-full': 'Your disk is full. Free up some space, then sync again. Nothing was half-written.',
+  'locked': 'StepMania is using this song. Close StepMania and sync again.',
+};
 
 /** Where a library song stands after a sync, for an install job from the website ("Into my game"). */
 export type SongInstallCheck =
@@ -36,7 +42,7 @@ export async function checkSongInstall({ songsFolder, outcome, librarySongId, is
   if (songPlan.status === 'needs-audio') return buildFailedCheck(addonMessage ?? NO_MUSIC_REASON);
   if (songPlan.status === 'different-edit') return getDifferentEditCheck({ outcome, librarySongId, isAddonFile });
   const writeFailure = outcome.events.find((event) => event.librarySongId === librarySongId && event.kind === 'failed' && event.partyListId === undefined);
-  return buildFailedCheck(writeFailure?.message ?? NOT_WRITTEN_REASON);
+  return buildFailedCheck((writeFailure?.failure && REASONS_BY_WRITE_FAILURE[writeFailure.failure]) ?? writeFailure?.message ?? NOT_WRITTEN_REASON);
 }
 
 function getDifferentEditCheck({ outcome, librarySongId, isAddonFile }: { outcome: SyncOutcome; librarySongId: string; isAddonFile: (sourceId: string) => boolean }): SongInstallCheck {

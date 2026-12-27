@@ -3,7 +3,7 @@ import type { SongRemovalView } from '../sync-ui-types';
 
 interface OpenQuestion {
   questionId: string;
-  /** Counted when the question opened, so its words don't change while the player reads them. */
+  /** Counted when the question opened, so its words don't change while the player reads them; undefined for "Use library version". */
   removal: SongRemovalView | undefined;
 }
 
@@ -15,9 +15,11 @@ function useOpenQuestionState(): [OpenQuestion | null, (change: (current: OpenQu
   return useState<OpenQuestion | null>(null);
 }
 
-/** Inside it only one question is open at a time: opening one closes the one before. */
+/** Inside it only one question is open at a time: opening one closes the one before. One around another counts for both. */
 export function OneRemovalQuestion({ children }: { children: ReactNode }): ReactElement {
-  return <OpenQuestionContext.Provider value={useOpenQuestionState()}>{children}</OpenQuestionContext.Provider>;
+  const outerState = useContext(OpenQuestionContext);
+  const ownState = useOpenQuestionState();
+  return <OpenQuestionContext.Provider value={outerState ?? ownState}>{children}</OpenQuestionContext.Provider>;
 }
 
 export interface RemovalQuestionControl {

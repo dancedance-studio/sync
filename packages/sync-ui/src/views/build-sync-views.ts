@@ -4,11 +4,11 @@ import {
   FOLDER_LAYOUTS,
   findInstalledSong,
   getOtherVersionsInGame,
+  getPartyFolders,
   getSongFolderMoves,
   getSongVersionWords,
   getTargetFolderPaths,
   getVersionsInGame,
-  isGeneratedSongActivityEvent,
   isSettledSongPlan,
   type ActivityEvent,
   type ActivityLogEvent,
@@ -18,13 +18,23 @@ import {
   type FolderLayout,
   type InstalledSong,
   type InstalledSongsRecord,
+  type LibraryNotReadEvent,
+  type NotSyncedSong,
+  type SongFailure,
   type SongPlan,
+  type SongsNotSyncedEvent,
   type SongSyncStatus,
   type LibrarySongDetails,
+  type SyncFaultReason,
+  type SyncOutcome,
   type SyncPartyList,
+  SYNC_FAULT_MESSAGES,
   type VersionsInGame,
 } from '@dancedance/sync-core';
-import type { ActivityEntryView, ActivityKind, DifficultyLevels, LayoutPreview, LayoutPreviewGroup, LayoutPreviewsByLayout, SongAudioSource, SongDetailsView, SongRemovalView, SongRowView, TrayStatus } from '../sync-ui-types';
+import { getFailedSongStateText, getSongFailureNoteOrNull, SYNC_FAULT_ADVICE, SYNC_FAULT_TITLES, TRYING_BY_ITSELF_TEXT } from '../faults/sync-fault-words';
+import type { FinishedSyncFailureView } from '../progress/judgment-flash';
+import type { FinishedSyncView } from '../songs/sync-home-screen';
+import type { ActivityEntryView, ActivityKind, DifficultyLevels, LayoutPreview, LayoutPreviewGroup, LayoutPreviewsByLayout, SongAudioSource, SongDetailsView, SongFailureView, SongRemovalView, SongRowStatus, SongRowView, TrayStatus } from '../sync-ui-types';
 import { getGroupColorHex } from './group-colors';
 
 const PREVIEW_GROUP_COUNT = 3;
@@ -47,6 +57,7 @@ const GENERATED_SONG_TEXTS_BY_STEP: Readonly<Record<GeneratedSongActivityStep, {
   'failed': { kind: 'generate-failed', textBefore: 'Couldn’t make ', getTextAfter: (event) => ` with ${event.generatorName}` },
   'cancelled': { kind: 'generate-cancelled', textBefore: 'Cancelled ', getTextAfter: () => '' },
 };
+const NEXT_TRY_DETAIL = { label: 'Next try', value: 'On your next sync' };
 const DAY_FORMAT = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' });
 const DAY_WITH_YEAR_FORMAT = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 const TIME_FORMAT = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit' });
@@ -63,13 +74,18 @@ export interface SongViewInput {
   partyLists?: readonly SyncPartyList[] | null;
   /** Rows and the question before removing say whose steps a song has. Leave it out for both as they were before versions. */
   shouldNameMakers?: boolean;
+  /** The songs the last sync couldn't bring (SyncOutcome.songFailures). */
+  songFailures?: readonly SongFailure[];
+  /** Whether a sync runs right now: only then do the songs it has left to do say "Syncing…". Missing: none runs. */
+  isSyncing?: boolean;
 }
 
 export function buildSongRows(input: SongViewInput): SongRowView[] {
   const plansBySongId = new Map(input.songPlans.map((songPlan) => [songPlan.librarySongId, songPlan]));
   const versionsInGame = input.shouldNameMakers === true ? getVersionsInGame(input.record) : null;
+  const failuresBySongId = new Map((input.songFailures ?? []).filter((failure) => failure.partyListId === null).map((failure) => [failure.librarySongId, failure]));
   return [
-    ...input.librarySongs.map((song) => buildSongRow({ input, versionsInGame, song, status: plansBySongId.get(song.librarySongId)?.status ?? 'needs-audio' })),
+    ...input.librarySongs.map((song) => buildSongRow({ input, versionsInGame, song, ...getSongRowStatus({ input, librarySongId: song.librarySongId, status: plansBySongId.get(song.librarySongId)?.status ?? 'needs-audio', failure: failuresBySongId.get(song.librarySongId) }) })),
     ...getSongsLeftInGame(input).map((song) => ({
       // Also while a removal that failed waits for the next sync, so the player can still change their mind.
       ...buildSongRow({ input, versionsInGame, song, status: 'removed-from-library' }),
@@ -79,7 +95,18 @@ export function buildSongRows(input: SongViewInput): SongRowView[] {
   ];
 }
 
-function buildSongRow({ input, versionsInGame, song, status }: { input: SongViewInput; versionsInGame: VersionsInGame | null; song: LibrarySongDetails; status: SongSyncStatus }): SongRowView {
+/**
+ * The plan says "syncing" for every song with work left, also when a sync tried and nothing runs any more; the row then
+ * says that the song couldn't sync. That goes too for a new song superstep gave an error for, which the plan only knows
+ * as a song without audio.
+ */
+function getSongRowStatus({ input, librarySongId, status, failure }: { input: SongViewInput; librarySongId: string; status: SongSyncStatus; failure: SongFailure | undefined }): { status: SongRowStatus; failure?: SongFailureView } {
+  if (status !== 'syncing' && !failure) return { status };
+  if (input.isSyncing === true) return { status: 'syncing' };
+  return { status: 'could-not-sync', failure: { reason: failure?.reason ?? 'other', isInGame: findInstalledSong({ record: input.record, librarySongId }) !== undefined } };
+}
+
+function buildSongRow({ input, versionsInGame, song, status, failure }: { input: SongViewInput; versionsInGame: VersionsInGame | null; song: LibrarySongDetails; status: SongRowStatus; failure?: SongFailureView }): SongRowView {
   return {
     librarySongId: song.librarySongId,
     title: song.title,
@@ -88,9 +115,10 @@ function buildSongRow({ input, versionsInGame, song, status }: { input: SongView
     coverArtUrl: null,
     levels: getDifficultyLevels(song.levels),
     status,
+    ...(failure ? { failure } : {}),
     audioSource: getAudioSource({ input, librarySongId: song.librarySongId }),
     addedAt: 0,
-    note: getSongNote({ input, librarySongId: song.librarySongId }),
+    note: getRowNote({ input, librarySongId: song.librarySongId, status, failure }),
     ...(versionsInGame ? buildVersionViews({ input, versionsInGame, song }) : {}),
   };
 }
@@ -177,6 +205,12 @@ function getAudioSource({ input, librarySongId }: { input: SongViewInput; librar
   return { kind: 'none' };
 }
 
+/** What superstep or an addon answered belongs to the audio search; it says nothing for the player once superstep was the fault. */
+function getRowNote({ input, librarySongId, status, failure }: { input: SongViewInput; librarySongId: string; status: SongRowStatus; failure: SongFailureView | undefined }): string | null {
+  if (failure) return getSongFailureNoteOrNull(failure.reason);
+  return status === 'syncing' ? null : getSongNote({ input, librarySongId });
+}
+
 function getSongNote({ input, librarySongId }: { input: SongViewInput; librarySongId: string }): string | null {
   const result = input.audioResultsBySongId.get(librarySongId);
   if (!result) return null;
@@ -213,7 +247,52 @@ export function buildActivityEntries({ events, librarySongs, shouldNameMakers = 
   const titlesById = new Map(librarySongs.map((song) => [song.librarySongId, song.title]));
   return [...events].reverse().map((event, index) => {
     const entryId = `${event.at}-${String(index)}`;
-    return isGeneratedSongActivityEvent(event) ? buildGeneratedSongEntry({ event, entryId }) : withSavedSong({ entry: buildSyncEntry({ event, entryId, titlesById }), event, isNamingMakers: shouldNameMakers });
+    if (event.kind === 'generated-song') return buildGeneratedSongEntry({ event, entryId });
+    if (event.kind === 'library-not-read') return buildLibraryNotReadEntry({ event, entryId });
+    if (event.kind === 'songs-not-synced') return buildSongsNotSyncedEntry({ event, entryId, titlesById, isNamingMakers: shouldNameMakers });
+    if (event.kind === 'failed' && event.reason !== undefined) return buildSongsNotSyncedEntry({ event: { kind: 'songs-not-synced', at: event.at, reason: event.reason, songs: [{ ...event, isInGame: event.isInGame === true }] }, entryId, titlesById, isNamingMakers: shouldNameMakers });
+    return withSavedSong({ entry: buildSyncEntry({ event, entryId, titlesById }), event, isNamingMakers: shouldNameMakers });
+  });
+}
+
+function buildLibraryNotReadEntry({ event: { at, reason, isTryingByItself }, entryId }: { event: LibraryNotReadEvent; entryId: string }): ActivityEntryView {
+  return {
+    entryId,
+    kind: reason,
+    ...formatEntryTime(at),
+    textBefore: SYNC_FAULT_TITLES[reason],
+    highlightedText: '',
+    textAfter: '',
+    summaryText: [SYNC_FAULT_ADVICE[reason], ...(isTryingByItself ? [TRYING_BY_ITSELF_TEXT] : [])].join(' '),
+    details: [NEXT_TRY_DETAIL],
+  };
+}
+
+/** The same line for a saved group, and for one song's own event where a platform keeps those. */
+function buildSongsNotSyncedEntry({ event: { at, reason, songs }, entryId, titlesById, isNamingMakers }: { event: SongsNotSyncedEvent; entryId: string; titlesById: ReadonlyMap<string, string>; isNamingMakers: boolean }): ActivityEntryView {
+  const [onlySong] = songs.length === 1 ? songs : [];
+  const getTitle = ({ librarySongId, folderPath, song }: NotSyncedSong): string => (isNamingMakers && song?.title) || titlesById.get(librarySongId) || folderPath.at(-1) || song?.title || 'a song';
+  const savedSong = isNamingMakers ? onlySong?.song : undefined;
+  return {
+    entryId,
+    kind: 'could-not-sync',
+    ...formatEntryTime(at),
+    textBefore: 'Couldn’t sync ',
+    highlightedText: onlySong ? getTitle(onlySong) : `${String(songs.length)} songs`,
+    ...(savedSong ? { version: { makerName: savedSong.makerName, labelText: savedSong.labelText } } : {}),
+    textAfter: '',
+    summaryText: SYNC_FAULT_MESSAGES[reason],
+    details: [...buildInGameDetails({ songs, getName: (song) => `${getTitle(song)}${getVersionText(isNamingMakers ? song.song : undefined)}` }), NEXT_TRY_DETAIL],
+  };
+}
+
+/** For one song only what the game has; several songs stand by name beside what became of them. */
+function buildInGameDetails({ songs, getName }: { songs: readonly NotSyncedSong[]; getName: (song: NotSyncedSong) => string }): ActivityEntryView['details'] {
+  const [onlySong] = songs.length === 1 ? songs : [];
+  if (onlySong) return [{ label: 'In your game', value: onlySong.isInGame ? 'The steps from before' : 'Not yet' }];
+  return [true, false].flatMap((isInGame) => {
+    const names = songs.filter((song) => song.isInGame === isInGame).map(getName);
+    return names.length === 0 ? [] : [{ label: getFailedSongStateText({ isInGame }), value: '', names }];
   });
 }
 
@@ -226,9 +305,13 @@ function withSavedSong({ entry, event, isNamingMakers }: { entry: ActivityEntryV
 
 /** A line's sentence as plain text, for the support log: "Added Night Drive by @mika_steps · calm". */
 export function getActivityEntryText({ textBefore, highlightedText, version, textAfter }: ActivityEntryView): string {
+  return `${textBefore}${highlightedText}${getVersionText(version)}${textAfter}`;
+}
+
+function getVersionText(version: ActivityEntryView['version']): string {
   const makerText = version?.makerName ? ` by ${version.makerName}` : '';
   const labelText = version?.labelText ? ` · ${version.labelText}` : '';
-  return `${textBefore}${highlightedText}${makerText}${labelText}${textAfter}`;
+  return `${makerText}${labelText}`;
 }
 
 function buildSyncEntry({ event, entryId, titlesById }: { event: ActivityEvent; entryId: string; titlesById: ReadonlyMap<string, string> }): ActivityEntryView {
@@ -241,7 +324,7 @@ function buildSyncEntry({ event, entryId, titlesById }: { event: ActivityEvent; 
     highlightedText: titlesById.get(event.librarySongId) ?? event.folderPath.at(-1) ?? 'a song',
     textAfter: getSyncEntryTextAfter({ event, groupName }),
     summaryText: event.message ?? (event.kind === 'removed' ? `Deleted only Songs/${event.folderPath.join('/')}` : `Songs/${event.folderPath.join('/')}`),
-    details: [{ label: 'Folder', value: `Songs/${event.folderPath.join('/')}` }, ...(event.failure ? [{ label: 'Problem', value: event.failure }] : [])],
+    details: [{ label: 'Folder', value: `Songs/${event.folderPath.join('/')}` }],
   };
 }
 
@@ -356,8 +439,53 @@ function getMoreGroupsText({ layout, moreGroupCount }: { layout: FolderLayout; m
   return `+ ${String(moreGroupCount)} more ${moreGroupCount === 1 ? nouns.one : nouns.many}`;
 }
 
-export function getTrayStatus({ isSyncing, isPaused, songPlans }: { isSyncing: boolean; isPaused: boolean; songPlans: readonly SongPlan[] }): TrayStatus {
+export interface TrayStatusInput {
+  isSyncing: boolean;
+  isPaused: boolean;
+  songPlans: readonly SongPlan[];
+  /** What the last sync couldn't bring, party lists' copies too. */
+  songFailures?: readonly SongFailure[];
+  /** Why superstep couldn't be read, until a sync reads it again. */
+  libraryFaultReason?: SyncFaultReason | null;
+  /** False until superstep answered in this run of Sync: nobody knows yet whether the songs are synced. */
+  hasLibraryAnswered?: boolean;
+}
+
+export function getTrayStatus({ isSyncing, isPaused, songPlans, songFailures = [], libraryFaultReason = null, hasLibraryAnswered = true }: TrayStatusInput): TrayStatus {
   if (isPaused) return 'paused';
   if (isSyncing) return 'syncing';
-  return songPlans.every(isSettledSongPlan) ? 'synced' : 'needs-attention';
+  if (libraryFaultReason !== null) return libraryFaultReason;
+  return hasLibraryAnswered && songFailures.length === 0 && songPlans.every(isSettledSongPlan) ? 'synced' : 'needs-attention';
+}
+
+/** librarySongs and partyLists name the one song that couldn't sync; without them the head counts it. */
+export type FinishedSyncInput = Pick<SyncOutcome, 'finalPlan' | 'songFailures' | 'record' | 'events'> & Partial<Pick<SyncOutcome, 'librarySongs' | 'partyLists'>>;
+
+/** The head after a sync (JudgmentFlash). A song counts once, also when its copies in party lists couldn't sync either. */
+export function buildFinishedSyncView({ finalPlan, songFailures = [], ...outcome }: FinishedSyncInput): FinishedSyncView {
+  const { songPlans } = finalPlan;
+  return {
+    syncedCount: songPlans.filter((songPlan) => songPlan.status === 'synced').length,
+    needsYouCount: songPlans.filter((songPlan) => !isSettledSongPlan(songPlan)).length,
+    failure: songFailures.length === 0 ? null : buildFinishedSyncFailureView({ ...outcome, songFailures }),
+  };
+}
+
+function buildFinishedSyncFailureView({ songFailures, record, events, librarySongs = [], partyLists }: { songFailures: readonly SongFailure[] } & Omit<FinishedSyncInput, 'finalPlan'>): FinishedSyncFailureView {
+  const failedSongIds = new Set(songFailures.map((failure) => failure.librarySongId));
+  const [onlyFailedSongId] = failedSongIds.size === 1 ? failedSongIds : [];
+  const sentSongs = [...librarySongs, ...(partyLists ?? []).flatMap((partyList) => partyList.songs)];
+  const songIdsInGame = new Set([...record.installedSongs, ...getPartyFolders(record).flatMap((partyFolder) => partyFolder.installedSongs)].map((song) => song.librarySongId));
+  const otherSongCount = [...songIdsInGame].filter((librarySongId) => !failedSongIds.has(librarySongId)).length;
+  const reasons = new Set(songFailures.map((failure) => failure.reason));
+  const reason = reasons.has('our-error') ? 'our-error' : reasons.has('no-answer') ? 'no-answer' : null;
+  const hasSyncedSome = events.some((event) => event.kind === 'added' || event.kind === 'updated' || event.kind === 'moved');
+  return {
+    reason,
+    failedSongCount: failedSongIds.size,
+    failedSongTitle: sentSongs.find((song) => song.librarySongId === onlyFailedSongId)?.title ?? null,
+    otherSongCount: hasSyncedSome || reason === null ? otherSongCount : null,
+    hasSongsInGame: songIdsInGame.size > 0,
+    hasOtherSongsInGame: otherSongCount > 0,
+  };
 }

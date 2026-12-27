@@ -87,7 +87,7 @@ export interface PartyFolderPlan {
 export interface PlayerChoices {
   /**
    * For "You edited this": replace their edits with superstep's steps. Default: keep theirs. It counts only for the
-   * layout's copy, and only while that copy is edited.
+   * layout's copy, and only while that copy is edited; party lists' copies have partyStepsKeysByListId.
    */
   replaceEditedSongIds: ReadonlySet<string>;
   /** For "Removed from library": remove it from the game. Default: keep it. */
@@ -101,4 +101,9 @@ export interface PlayerChoices {
    * song; the press counts for those only. A song without one: runSync takes the steps at the start of the sync.
    */
   stepsKeysBySongId?: ReadonlyMap<string, string>;
+  /**
+   * "Use library version" on a party list's copy: by list, the songs it was pressed for, with the steps the copy had
+   * then. It counts for that one copy and those steps only, never for the song's copy elsewhere.
+   */
+  partyStepsKeysByListId?: ReadonlyMap<string, ReadonlyMap<string, string>>;
 }

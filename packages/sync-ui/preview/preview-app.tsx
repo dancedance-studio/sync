@@ -1,14 +1,17 @@
-import { FOLDER_LAYOUTS, type FolderLayout } from '@dancedance/sync-core';
+import { FOLDER_LAYOUTS, type FolderLayout, type SyncFaultReason } from '@dancedance/sync-core';
 import { useState, type ReactElement, type ReactNode } from 'react';
 import {
-  ADDON_AGENT_SKILL, ActivityScreen, AgentBox, OptionsScreen, AudioSourcesScreen, FourArrowLoader, GENERATOR_AGENT_SKILL, GreenPillButton, Icon, SiteLogo, SquareIconTile, WebsiteGeneratorsScreen, ConnectGameScreen, GeneratorsScreen, DesktopSignInScreen, DiskFullState, EmptyLibraryState, FolderLayoutScreen, JudgmentText, LinkCodeForm, LinkedComputersTable, NeedsAudioBanner,
+  ADDON_AGENT_SKILL, ActivityScreen, AgentBox, OptionsScreen, AudioSourcesScreen, FourArrowLoader, GENERATOR_AGENT_SKILL, GreenPillButton, Icon, SiteLogo, SquareIconTile, WebsiteGeneratorsScreen, ConnectGameScreen, GeneratorsScreen, DesktopSignInScreen, DiskFullState, EmptyLibraryState, FolderLayoutScreen, JudgmentFlash, JudgmentText, LinkCodeForm, LinkedComputersTable, NeedsAudioBanner,
   PermissionLostState, PhoneStatusView, SongFolderLockedState, SongsFolderMissingState, SongsFolderPreview, StatusChip, SyncHomeScreen, SyncShell, UpdateBanner, SONG_STATUSES, SONG_STATUS_DISPLAYS,
-  type AppVersionsView, type LinkCodeState, type SyncPlatform, type SyncScreen,
+  type AppVersionsView, type LinkCodeState, type SyncPlatform, type SyncScreen, type TrayStatus,
 } from '../src/index';
+import { FAKE_FAILED_SONG_ROWS, FAKE_FAULT_ACTIVITY_ENTRIES, FAKE_FINISHED_SYNC_FAILURES, FAKE_PARTY_FOLDERS_WITH_OWN_STEPS } from '../src/fake-data/fake-sync-faults';
 import { FAKE_ACTIVITY_ENTRIES, FAKE_ADDON_PREVIEW, FAKE_ADDONS, FAKE_FOUND_GAMES, FAKE_FOUND_MUSICS, FAKE_GAME, FAKE_GENERATED_SONGS, FAKE_GENERATOR_JOBS, FAKE_GENERATOR_PREVIEW, FAKE_GENERATORS, FAKE_MUSIC_CHOICES, FAKE_SONG_SOURCE_TABS, FAKE_DANCEDANCE_GENERATOR, FAKE_LAYOUT_PREVIEWS, FAKE_LINKED_COMPUTERS, FAKE_LINKS_TAB, FAKE_MOVING_SONG_COUNTS, FAKE_MUSIC_FOLDERS, FAKE_PARTY_FOLDERS, FAKE_PICKED_FILES, FAKE_PLAYER_GROUPS, FAKE_SONG_ROWS, getFakeSongDetails } from '../src/fake-data/fake-sync-data';
 
 type PreviewScreen = 'connect' | 'connect-unsupported' | 'folder-preview' | 'songs' | 'audio-sources' | 'generators' | 'folder-layout' | 'activity' | 'account' | 'options' | 'states' | 'phone' | 'intro-pieces';
-type SyncPhase = 'idle' | 'syncing' | 'finished' | 'finished-all';
+/** The ones from 'failed' on are syncs that went wrong; '-list': with the songs of an earlier sync. */
+const SYNC_PHASES = ['idle', 'syncing', 'finished', 'finished-all', 'failed', 'failed-one', 'no-answer', 'no-answer-trying', 'no-answer-list', 'our-error', 'our-error-list'] as const;
+type SyncPhase = (typeof SYNC_PHASES)[number];
 
 const PREVIEW_SCREENS: readonly { value: PreviewScreen; label: string }[] = [
   { value: 'connect', label: '1 · Connect your game' },
@@ -40,14 +43,14 @@ function noop(): void {
 export function PreviewApp(): ReactElement {
   const [screen, setScreen] = useState<PreviewScreen>(() => getQueryValue({ name: 'screen', allowedValues: PREVIEW_SCREENS.map((option) => option.value), fallback: 'songs' }));
   const [platform, setPlatform] = useState<SyncPlatform>(() => getQueryValue({ name: 'platform', allowedValues: ['website', 'desktop'], fallback: 'website' }));
-  const [syncPhase, setSyncPhase] = useState<SyncPhase>(() => getQueryValue({ name: 'phase', allowedValues: ['idle', 'syncing', 'finished', 'finished-all'], fallback: 'idle' }));
+  const [syncPhase, setSyncPhase] = useState<SyncPhase>(() => getQueryValue({ name: 'phase', allowedValues: SYNC_PHASES, fallback: 'idle' }));
   return (
     <>
       <div className="preview-controls">
         <b>superstep Sync preview</b>
         <label>Screen <select value={screen} onChange={(event) => { setScreen(event.target.value as PreviewScreen); }}>{PREVIEW_SCREENS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>
         <label>Frame <select value={platform} onChange={(event) => { setPlatform(event.target.value as SyncPlatform); }}><option value="website">Website</option><option value="desktop">Desktop app</option></select></label>
-        <label>Sync <select value={syncPhase} onChange={(event) => { setSyncPhase(event.target.value as SyncPhase); }}><option value="idle">Idle</option><option value="syncing">Syncing</option><option value="finished">Finished · some need you</option><option value="finished-all">Finished · all synced</option></select></label>
+        <label>Sync <select value={syncPhase} onChange={(event) => { setSyncPhase(event.target.value as SyncPhase); }}><option value="idle">Idle</option><option value="syncing">Syncing</option><option value="finished">Finished · some need you</option><option value="finished-all">Finished · all synced</option>{SYNC_PHASES.slice(4).map((phase) => <option key={phase} value={phase}>{phase}</option>)}</select></label>
       </div>
       <PreviewFrame platform={platform} screen={screen}>
         <PreviewScreenContent screen={screen} platform={platform} syncPhase={syncPhase} onNavigate={(syncScreen) => { setScreen(SCREENS_BY_NAVIGATION[syncScreen]); }} />
@@ -79,7 +82,7 @@ function PreviewScreenContent({ screen, platform, syncPhase, onNavigate }: { scr
       currentScreen={currentScreen}
       onNavigate={onNavigate}
       isBare={isBare}
-      desktopSidebar={{ game: FAKE_GAME, trayStatus: syncPhase === 'syncing' ? 'syncing' : 'needs-attention', playerName: 'Noa' }}
+      desktopSidebar={{ game: FAKE_GAME, trayStatus: getPreviewTrayStatus(syncPhase), playerName: 'Noa' }}
       banner={<UpdateBanner version="1.3" onRestart={noop} onLater={noop} />}
     >
       {screen === 'connect' && <ConnectPreview platform={platform} />}
@@ -96,6 +99,16 @@ function PreviewScreenContent({ screen, platform, syncPhase, onNavigate }: { scr
   );
 }
 
+function getPreviewFaultReason(syncPhase: SyncPhase): SyncFaultReason | null {
+  if (syncPhase.startsWith('no-answer')) return 'no-answer';
+  return syncPhase.startsWith('our-error') ? 'our-error' : null;
+}
+
+function getPreviewTrayStatus(syncPhase: SyncPhase): TrayStatus {
+  if (syncPhase === 'syncing' || syncPhase === 'no-answer-trying') return 'syncing';
+  return getPreviewFaultReason(syncPhase) ?? 'needs-attention';
+}
+
 function ConnectPreview({ platform }: { platform: SyncPlatform }): ReactElement {
   const [selectedGameId, setSelectedGameId] = useState<string | null>(FAKE_FOUND_GAMES[0]?.gameId ?? null);
   if (platform === 'website') return <ConnectGameScreen platform="website" isBrowserSupported onChooseSongsFolder={noop} desktopAppHref="#desktop-app" onCopySyncAddress={noop} />;
@@ -106,18 +119,22 @@ function SongsPreview({ platform, syncPhase, onNavigate }: { platform: SyncPlatf
   const [selectedSongId, setSelectedSongId] = useState<string | null>(() => new URLSearchParams(window.location.search).get('drawer'));
   const [isBackgroundSyncOn, setIsBackgroundSyncOn] = useState(true);
   const [isFinishedShown, setIsFinishedShown] = useState(true);
-  const isSyncing = syncPhase === 'syncing';
-  const rows = isSyncing ? FAKE_SONG_ROWS.map((row, index) => ({ ...row, progress: index === 2 ? { kind: 'working' as const, step: 'lining-up' as const } : index > 2 ? { kind: 'waiting-in-line' as const } : null })) : FAKE_SONG_ROWS;
+  const isSyncing = syncPhase === 'syncing' || syncPhase === 'no-answer-trying';
+  const faultReason = getPreviewFaultReason(syncPhase);
+  const isWithoutSongs = faultReason !== null && !syncPhase.endsWith('-list');
+  const rows = isWithoutSongs ? [] : syncPhase === 'failed' ? FAKE_FAILED_SONG_ROWS : isSyncing ? FAKE_SONG_ROWS.map((row, index) => ({ ...row, progress: index === 2 ? { kind: 'working' as const, step: 'lining-up' as const } : index > 2 ? { kind: 'waiting-in-line' as const } : null })) : FAKE_SONG_ROWS;
   return (
     <SyncHomeScreen
       platform={platform}
       topBar={{ game: FAKE_GAME, audioSources: { sourceNames: ['My music folder', 'Open Audio Links'] }, lastSync: { timeText: 'Today, 18:42', noteText: '2 hours ago' }, onSyncNow: noop, onChangeGame: noop, onManageAudioSources: () => { onNavigate('audio-sources'); }, backgroundSync: platform === 'desktop' ? { isOn: isBackgroundSyncOn, onToggle: setIsBackgroundSyncOn } : undefined }}
       syncRun={isSyncing ? { currentSongNumber: 7, totalSongCount: 12, currentStepText: 'Lining up the steps · Sugar You' } : null}
-      finishedSync={syncPhase.startsWith('finished') && isFinishedShown ? { syncedCount: syncPhase === 'finished-all' ? 23 : 8, needsYouCount: syncPhase === 'finished-all' ? 0 : 4 } : null}
+      finishedSync={syncPhase.startsWith('finished') && isFinishedShown ? { syncedCount: syncPhase === 'finished-all' ? 23 : 8, needsYouCount: syncPhase === 'finished-all' ? 0 : 4 } : syncPhase === 'failed' ? { syncedCount: 5, needsYouCount: 7, failure: FAKE_FINISHED_SYNC_FAILURES[2] } : syncPhase === 'failed-one' ? { syncedCount: 19, needsYouCount: 1, failure: FAKE_FINISHED_SYNC_FAILURES[4] } : null}
+      libraryFault={faultReason === null ? null : { reason: faultReason, hasSongsInGame: true, isTryingByItself: platform === 'desktop' }}
       onSeeActivity={() => { onNavigate('activity'); }}
       onDismissFinishedSync={() => { setIsFinishedShown(false); }}
       songs={rows}
-      partyFolders={FAKE_PARTY_FOLDERS}
+      partyFolders={syncPhase === 'failed' ? FAKE_PARTY_FOLDERS_WITH_OWN_STEPS : FAKE_PARTY_FOLDERS}
+      onPartyCopyAction={noop}
       partyListsHref="#library-party-lists"
       selectedSongDetails={selectedSongId === null ? null : getFakeSongDetails(selectedSongId)}
       onOpenSongDetails={setSelectedSongId}
@@ -198,7 +215,7 @@ function FolderLayoutPreview(): ReactElement {
 
 function ActivityPreview(): ReactElement {
   const [wasCopied, setWasCopied] = useState(false);
-  return <ActivityScreen entries={FAKE_ACTIVITY_ENTRIES} wasCopied={wasCopied} onCopyDetails={() => { setWasCopied(true); }} hasOlderEntries onShowOlder={noop} />;
+  return <ActivityScreen entries={[...FAKE_FAULT_ACTIVITY_ENTRIES, ...FAKE_ACTIVITY_ENTRIES]} wasCopied={wasCopied} onCopyDetails={() => { setWasCopied(true); }} hasOlderEntries onShowOlder={noop} />;
 }
 
 const PREVIEW_VERSIONS: readonly { label: string; versions: AppVersionsView }[] = [
@@ -266,7 +283,10 @@ function StatesBoard(): ReactElement {
         </section>
         <section>
           <h2 className="preview-section-title">End of a sync · judgment words</h2>
-          <div className="preview-chips"><JudgmentText word="FLAWLESS!!" /><JudgmentText word="PERFECT!" /><JudgmentText word="GREAT" /><JudgmentText word="MISS" /></div>
+          <div className="preview-chips"><JudgmentText word="FLAWLESS!!" /><JudgmentText word="PERFECT!" /><JudgmentText word="GREAT" /><JudgmentText word="MISS" /><JudgmentText word="NO ANSWER" /></div>
+          {FAKE_FINISHED_SYNC_FAILURES.map((failure) => <JudgmentFlash key={JSON.stringify(failure)} syncedCount={0} needsYouCount={0} failure={failure} onSeeActivity={noop} onDismiss={noop} onTryAgain={noop} />)}
+          <JudgmentFlash syncedCount={8} needsYouCount={4} onSeeActivity={noop} onDismiss={noop} />
+          <JudgmentFlash syncedCount={23} needsYouCount={0} onSeeActivity={noop} onDismiss={noop} />
         </section>
       </div>
     </div>

@@ -1,4 +1,3 @@
-import type { SongSyncStatus } from '@dancedance/sync-core';
 import type { ReactElement } from 'react';
 import { ArrowReceptor } from '../icons/arrow-receptor';
 import { Icon } from '../icons/icon';
@@ -7,18 +6,19 @@ import { joinClassNames } from '../shared/class-names';
 import { CoverArt } from '../shared/cover-art';
 import { getStatusToneClassName } from '../status/song-status';
 import { StatusChip } from '../status/status-chip';
+import type { SongRowStatus } from '../sync-ui-types';
 
 export interface PhoneSongView {
   librarySongId: string;
   title: string;
   coverArtUrl: string | null;
-  status: SongSyncStatus;
+  status: SongRowStatus;
 }
 
 export interface PhoneStatusViewProps {
   computerName: string;
   gameName: string;
-  overallStatus: SongSyncStatus;
+  overallStatus: SongRowStatus;
   lastSyncText: string;
   syncedCount: number;
   needsAudioCount: number;
@@ -64,7 +64,7 @@ export function PhoneStatusView(props: PhoneStatusViewProps): ReactElement {
   );
 }
 
-function PhoneTile({ status, count, label }: { status: SongSyncStatus; count: number; label: string }): ReactElement {
+function PhoneTile({ status, count, label }: { status: SongRowStatus; count: number; label: string }): ReactElement {
   return (
     <div className={joinClassNames('sv-sync-phone-tile', getStatusToneClassName(status))}>
       <b>{count}</b>{label}

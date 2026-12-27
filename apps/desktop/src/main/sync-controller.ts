@@ -8,12 +8,14 @@ import {
   checkInstalledSong,
   fetchAddonManifest,
   findInstalledSong,
+  findPartyFolder,
   findSameLibrarySong,
   getAddonBaseUrl,
   getGeneratedSongs,
   getOpenChoices,
+  getPartyFolders,
   getPlayerGroupNames,
-  isSettledSongPlan,
+  getSyncFaultReasonOrNull,
   LOCAL_BRIDGE_HOST,
   LOCAL_BRIDGE_PORTS,
   LocalBridgePairing,
@@ -23,23 +25,31 @@ import {
   runSync,
   scanMusicLibrary,
   SignedOutError,
+  SongsFolderError,
+  SongWriteError,
+  SYNC_FAULT_MESSAGES,
+  toSongWriteError,
   startDeviceSignIn,
   DancedanceClient,
   withAddonOption,
+  withLibraryNotRead,
   withRefreshedManifest,
   withRemovedVersionsForgotten,
+  withSyncActivity,
   writeGeneratedSong,
   type ActivityLogEvent,
   type AddonManifest,
   type FolderLayout,
   type GeneratedSongRequest,
   type GeneratedSongWriteResult,
+  type InstalledSong,
   type InstalledSongsRecord,
   type LinkSongSource,
   type MusicIndex,
   type PairedBrowserStore,
   type PlayerChoices,
   type SavedGeneratorJob,
+  type SyncFaultReason,
   type SyncOutcome,
   type SyncPorts,
   type SyncLibrary,
@@ -51,6 +61,7 @@ import {
   buildActivityEntries,
   buildAddonInstallPreview,
   buildAddonView,
+  buildFinishedSyncView,
   buildGeneratedSongViews,
   buildGeneratorJobView,
   buildGeneratorView,
@@ -71,6 +82,7 @@ import {
   type MakeSongRequest,
   type MakeSongResult,
   type MusicChoiceView,
+  type PartyCopyActionRequest,
   type ServiceLookupRequest,
   type SongAction,
   type SongSourceSearchRequest,
@@ -81,7 +93,7 @@ import { APP_DISPLAY_NAME } from '../shared/app-name';
 import type { DesktopSignIn, DesktopSyncBridge, DesktopSyncState } from '../shared/bridge-types';
 import { AppUpdates, buildAppVersionsView, type AppUpdater } from './app-updates';
 import type { AudioBridge } from './audio-bridge';
-import { buildDefaultSettings, parseSettings, withActivity, type DesktopSettings } from './desktop-settings';
+import { buildDefaultSettings, parseSettings, withActivity, withLastActivity, type DesktopSettings } from './desktop-settings';
 import type { DeviceTokenStore } from './device-token-store';
 import { findInstalledGames, getInstallParentFolders, type FoundGame } from './game-detection';
 import { GeneratorJobFiles } from './generator-job-files';
@@ -104,13 +116,16 @@ import { findMusicByName, type SiteNameFindPorts } from './site-name-finds';
 import { findSongSearchMusic, searchSongWithAddons } from './site-song-searches';
 import { installSongForSite, type SiteSongInstallResult } from './site-song-installs';
 import { checkVideoForSite, type AddonWait, type SiteVideoCheckAnswer } from './site-video-checks';
+import { withSongsInUseExplained } from './songs-in-use';
 import { getStartWithWindowsChangeOrNull, type StartWithWindows } from './start-with-windows';
+import { getSupportErrorText } from './support-log-error';
 import type { MakeSongLink } from './sync-link';
 
 const MAX_ADDON_FILE_BYTES = 200 * 1024 * 1024;
 const ADDON_DOWNLOAD_TIMEOUT_MILLISECONDS = 120_000;
 const MAX_ACTIVITY_IN_COPY = 50;
 const IDLE_PROGRAM_CHECK_MILLISECONDS = 60_000;
+const SYNC_STOPPED_PROBLEM = 'The sync stopped. Try again in a minute.';
 
 /** What the controller needs from Electron, passed in so the controller itself stays plain Node. */
 export interface DesktopServices {
@@ -188,6 +203,8 @@ export class SyncController implements Omit<DesktopSyncBridge, 'onState'> {
   private finishedSync: DesktopSyncState['finishedSync'] = null;
   private lastLayoutMove: DesktopSyncState['lastLayoutMove'] = null;
   private problem: string | null = null;
+  /** Why superstep couldn't be read, until it answers a later sync. */
+  private libraryFaultReason: SyncFaultReason | null = null;
   private dismissedUpdateVersion: string | null = null;
   /** The song a website link asked to make, until the player makes it or closes Make a song. */
   private songLink: (MakeSongLink & { preselectionKey: string }) | null = null;
@@ -374,7 +391,16 @@ export class SyncController implements Omit<DesktopSyncBridge, 'onState'> {
     } else {
       await this.saveSongChoice({ librarySongId, action });
     }
+    // The copy already is what the player keeps, so there is nothing to sync.
+    if (action === 'keep-mine') return;
     await this.syncNow();
+  }
+
+  async runPartyCopyAction({ partyListId, librarySongId, action }: PartyCopyActionRequest): Promise<void> {
+    const installedSong = findPartyFolder({ record: this.record, partyListId })?.installedSongs.find((song) => song.librarySongId === librarySongId);
+    const stepsKey = action === 'keep-mine' ? null : await this.readPressedStepsKey(installedSong);
+    await this.saveSettings(withPartyCopyChoice({ settings: this.settings, partyListId, librarySongId, stepsKey }));
+    if (action !== 'keep-mine') await this.syncNow();
   }
 
   async lookUpAddon({ address, startCommand }: ServiceLookupRequest): Promise<AddonLookupResult> {
@@ -521,7 +547,7 @@ export class SyncController implements Omit<DesktopSyncBridge, 'onState'> {
   }
 
   async copyActivityDetails(): Promise<void> {
-    const lines = this.settings.activity.slice(-MAX_ACTIVITY_IN_COPY).map((event) => `${event.at} ${describeActivityEvent(event)}${event.folderPath.join('/')}${event.message ? ` — ${event.message}` : ''}`);
+    const lines = this.settings.activity.slice(-MAX_ACTIVITY_IN_COPY).map((event) => `${event.at} ${describeActivityEvent(event)}`);
     await this.options.services.writeClipboard([`${APP_DISPLAY_NAME} ${this.options.appVersion}`, ...lines].join('\n'));
   }
 
@@ -653,7 +679,7 @@ export class SyncController implements Omit<DesktopSyncBridge, 'onState'> {
           return wasSyncRunning ? this.lastOutcome : null;
         },
         syncNow: () => this.syncNowForOutcome(),
-        getProblem: () => this.problem,
+        getProblem: () => (this.libraryFaultReason === null ? this.problem : SYNC_FAULT_MESSAGES[this.libraryFaultReason]),
         getSongsFolder: () => this.buildSongsFolder(),
         isAddonFile: (sourceId) => this.addonNamesBySourceId.has(sourceId),
         getNowMilliseconds: () => Date.now(),
@@ -712,9 +738,14 @@ export class SyncController implements Omit<DesktopSyncBridge, 'onState'> {
   /** Read at the press, not at the next sync: one that is running or StepMania can hold that up, and the player can edit meanwhile. */
   private async saveSongChoice({ librarySongId, action }: { librarySongId: string; action: SongAction }): Promise<void> {
     const installedSong = findInstalledSong({ record: this.record, librarySongId });
+    const stepsKey = await this.readPressedStepsKey(installedSong);
+    await this.saveSettings(withSongChoice({ settings: this.settings, librarySongId, action, stepsKey }));
+  }
+
+  /** Without steps that can be read the press is about none, so it never counts for steps that turn up later. */
+  private async readPressedStepsKey(installedSong: InstalledSong | undefined): Promise<string> {
     const check = installedSong && this.settings.game ? await checkInstalledSong({ songsFolder: this.buildSongsFolder(), installedSong }).catch(() => null) : null;
-    // Without steps that can be read the press is about none, so it never counts for steps that turn up later.
-    await this.saveSettings(withSongChoice({ settings: this.settings, librarySongId, action, stepsKey: check?.stepsKey ?? '' }));
+    return check?.stepsKey ?? '';
   }
 
   private async fetchLibrarySongIdentities(): Promise<LibrarySongIdentity[]> {
@@ -758,7 +789,8 @@ export class SyncController implements Omit<DesktopSyncBridge, 'onState'> {
   }
 
   private async runOneSync(): Promise<void> {
-    const outcome = await runSync({ ports: this.buildPorts(), settings: this.buildSyncSettings(), onPhase: (phase) => {
+    const syncedOutcome = await runSync({ ports: this.buildPorts(), settings: this.buildSyncSettings(), onPhase: (phase) => {
+      if (phase.kind !== 'reading-library') this.libraryFaultReason = null;
       this.syncRun = phase.kind === 'reading-library'
         ? { currentSongNumber: 0, totalSongCount: 0, currentStepText: 'Reading your library…' }
         : phase.kind === 'finding-audio'
@@ -766,12 +798,13 @@ export class SyncController implements Omit<DesktopSyncBridge, 'onState'> {
           : { currentSongNumber: phase.progress.doneSongCount, totalSongCount: phase.progress.totalSongCount, currentStepText: 'Writing to your game' };
       this.publish();
     } });
+    const outcome = await withSongsInUseExplained({ outcome: syncedOutcome, isGameRunning: () => this.options.services.isGameRunning() });
+    this.libraryFaultReason = null;
     this.lastOutcome = outcome;
     this.record = outcome.record;
     this.playerGroupNames = this.settings.game ? await getPlayerGroupNames({ songsFolder: this.buildSongsFolder(), record: this.record }) : [];
-    const songPlans = outcome.finalPlan.songPlans;
-    this.finishedSync = { syncedCount: songPlans.filter((songPlan) => songPlan.status === 'synced').length, needsYouCount: songPlans.filter((songPlan) => !isSettledSongPlan(songPlan)).length };
-    const settings = withActivity({ settings: { ...this.settings, lastSyncAt: new Date().toISOString() }, events: outcome.events });
+    this.finishedSync = buildFinishedSyncView(outcome);
+    const settings = withLastActivity({ settings: { ...this.settings, lastSyncAt: new Date().toISOString() }, activity: withSyncActivity({ activity: this.settings.activity, events: outcome.events }) });
     const activity = withRemovedVersionsForgotten({ events: settings.activity, withdrawalsBySongId: outcome.withdrawalsBySongId ?? new Map() });
     await this.saveSettings(withSettledChoices({ settings: { ...settings, activity }, outcome }));
     await this.reportSeen(outcome);
@@ -779,8 +812,29 @@ export class SyncController implements Omit<DesktopSyncBridge, 'onState'> {
   }
 
   private async handleSyncError(error: unknown): Promise<void> {
-    if (error instanceof SignedOutError) await this.signOut();
-    this.problem = error instanceof Error ? error.message : 'The sync stopped. Try again in a minute.';
+    this.finishedSync = null;
+    if (error instanceof SignedOutError) {
+      await this.signOut();
+      this.libraryFaultReason = null;
+      this.problem = error.message;
+      return;
+    }
+    this.logSupportError({ subject: 'the sync stopped', error });
+    const reason = getSyncFaultReasonOrNull(error);
+    this.libraryFaultReason = reason;
+    if (reason === null) this.problem = getSyncStoppedProblem(error);
+    // The line on the screen stays about superstep: that is why the sync stopped.
+    else await this.saveLibraryNotRead(reason).catch((saveError: unknown) => { this.logSupportError({ subject: 'the Activity entry could not be saved', error: saveError }); });
+  }
+
+  private async saveLibraryNotRead(reason: SyncFaultReason): Promise<void> {
+    const { activity, lastSyncAt, isBackgroundSyncOn } = this.settings;
+    const event = { kind: 'library-not-read', at: new Date().toISOString(), reason, isTryingByItself: isBackgroundSyncOn } as const;
+    await this.saveSettings(withLastActivity({ settings: this.settings, activity: withLibraryNotRead({ activity, event, lastSyncAt }) }));
+  }
+
+  private logSupportError({ subject, error }: { subject: string; error: unknown }): void {
+    this.options.logSupportLine(`[sync] ${subject}: ${getSupportErrorText({ error, secret: this.deviceToken })}`);
   }
 
   /** The site refused this computer's token: Sync forgets it, and the player signs in again with a new code. */
@@ -862,6 +916,7 @@ export class SyncController implements Omit<DesktopSyncBridge, 'onState'> {
       downloadAddonFile: (options) => this.downloadAddonFile(options),
       createId: randomUUID,
       getNow: () => new Date().toISOString(),
+      onSongFailure: ({ librarySongId, error }) => { this.logSupportError({ subject: `song ${librarySongId} couldn't sync`, error }); },
       // One copy of the app per data folder (the single-instance lock), and its syncs take turns with the record.
       isOnlySync: true,
     };
@@ -938,11 +993,13 @@ export class SyncController implements Omit<DesktopSyncBridge, 'onState'> {
       addonNamesBySourceId: this.addonNamesBySourceId,
       partyLists: outcome?.partyLists ?? null,
       shouldNameMakers: true,
+      songFailures: outcome?.songFailures,
+      isSyncing: this.syncRun !== null,
     };
     const songs = buildSongRows(songViewInput);
     const layoutViews = buildLayoutViews({ librarySongs: outcome?.librarySongs ?? [], record: this.record, playerGroupNames: this.playerGroupNames });
     const readyUpdateVersion = this.appUpdates?.readyVersion ?? null;
-    const partyFolderInput = { partyFolderPlans: outcome?.finalPlan.partyFolderPlans, partyLists: outcome?.partyLists ?? null, record: this.record, now: new Date() };
+    const partyFolderInput = { partyFolderPlans: outcome?.finalPlan.partyFolderPlans, partyLists: outcome?.partyLists ?? null, record: this.record, now: new Date(), songFailures: outcome?.songFailures, isSyncing: this.syncRun !== null };
     return {
       appVersion: this.options.appVersion,
       siteUrl: this.options.siteUrl,
@@ -975,12 +1032,19 @@ export class SyncController implements Omit<DesktopSyncBridge, 'onState'> {
       finishedSync: this.finishedSync,
       lastSyncAt: this.settings.lastSyncAt,
       activity: buildActivityEntries({ events: this.settings.activity, librarySongs: outcome?.librarySongs ?? [], shouldNameMakers: true }),
-      trayStatus: getTrayStatus({ isSyncing: this.syncRun !== null, isPaused: !this.settings.isBackgroundSyncOn, songPlans: outcome?.finalPlan.songPlans ?? [] }),
+      trayStatus: getTrayStatus({ isSyncing: this.syncRun !== null || this.isBeforeFirstSync, isPaused: !this.settings.isBackgroundSyncOn, songPlans: outcome?.finalPlan.songPlans ?? [], songFailures: outcome?.songFailures, libraryFaultReason: this.libraryFaultReason, hasLibraryAnswered: outcome !== null }),
       updateVersion: readyUpdateVersion !== null && readyUpdateVersion !== this.dismissedUpdateVersion ? readyUpdateVersion : null,
       appVersions: buildAppVersionsView({ appUpdates: this.appUpdates, currentVersion: this.options.appVersion, settings: this.settings }),
       isStartWithWindowsOn: this.settings.shouldStartWithWindows,
+      libraryFault: this.libraryFaultReason === null ? null : { reason: this.libraryFaultReason, hasSongsInGame: this.record.installedSongs.length > 0 || getPartyFolders(this.record).some((partyFolder) => partyFolder.installedSongs.length > 0) || getGeneratedSongs(this.record).length > 0, isTryingByItself: this.settings.isBackgroundSyncOn },
+      hasLibraryAnswered: outcome !== null,
       problem: this.problem,
     };
+  }
+
+  /** The app is starting: it looks through the music and then syncs, so nobody knows yet whether the songs are synced. */
+  private get isBeforeFirstSync(): boolean {
+    return this.isReadyToSync && this.lastOutcome === null && this.libraryFaultReason === null && this.problem === null;
   }
 }
 
@@ -991,9 +1055,27 @@ function getReportFileName(songKey: string): string {
 
 /** The words of the Activity screen, where they were saved with the line; older lines keep the event's own name. */
 function describeActivityEvent(event: ActivityLogEvent): string {
-  if (event.kind === 'generated-song') return `generated-song ${event.step} ${event.songTitle} `;
-  const [entry] = event.song ? buildActivityEntries({ events: [event], librarySongs: [], shouldNameMakers: true }) : [];
-  return entry ? `${getActivityEntryText(entry)} — ` : `${event.kind} `;
+  const [entry] = buildActivityEntries({ events: [event], librarySongs: [], shouldNameMakers: true });
+  if (entry && (event.kind === 'songs-not-synced' || event.kind === 'library-not-read')) return [getActivityEntryText(entry), entry.summaryText, ...getFolderPathTexts(event)].join(' — ');
+  if (event.kind === 'songs-not-synced' || event.kind === 'library-not-read') return event.kind;
+  // The window leaves the failure's code word out; support needs it.
+  const failureText = event.kind === 'failed' && event.failure ? ` (${event.failure})` : '';
+  const placeText = `${event.folderPath.join('/')}${event.message ? ` — ${event.message}` : ''}${failureText}`;
+  if (event.kind === 'generated-song') return `generated-song ${event.step} ${event.songTitle} ${placeText}`;
+  return entry && event.song ? `${getActivityEntryText(entry)} — ${placeText}` : `${event.kind} ${placeText}`;
+}
+
+/** One text with every song's folder, or none when Sync didn't get as far as choosing one. */
+function getFolderPathTexts(event: ActivityLogEvent): string[] {
+  const folderPaths = event.kind === 'songs-not-synced' ? event.songs.filter((song) => song.folderPath.length > 0).map((song) => song.folderPath.join('/')) : [];
+  return folderPaths.length === 0 ? [] : [folderPaths.join(', ')];
+}
+
+/** The same for one party list's copy; no steps key means that the player keeps their own. */
+function withPartyCopyChoice({ settings, partyListId, librarySongId, stepsKey }: { settings: DesktopSettings; partyListId: string; librarySongId: string; stepsKey: string | null }): DesktopSettings {
+  const otherKeys = Object.entries(settings.pressedPartyStepsKeysByListId[partyListId] ?? {}).filter(([songId]) => songId !== librarySongId);
+  const keysBySongId = Object.fromEntries(stepsKey === null ? otherKeys : [...otherKeys, [librarySongId, stepsKey]]);
+  return { ...settings, pressedPartyStepsKeysByListId: { ...settings.pressedPartyStepsKeysByListId, [partyListId]: keysBySongId } };
 }
 
 /** A choice on a song's row, remembered until a sync has acted on it. */
@@ -1010,13 +1092,19 @@ function withSongChoice({ settings, librarySongId, action, stepsKey }: { setting
 }
 
 function buildPlayerChoices(settings: DesktopSettings): PlayerChoices {
-  return { replaceEditedSongIds: new Set(settings.replaceEditedSongIds), removeFromGameSongIds: new Set(settings.removeFromGameSongIds), keepInGameSongIds: new Set(settings.keepInGameSongIds), updateSongIds: new Set(settings.updateSongIds), stepsKeysBySongId: new Map(Object.entries(settings.pressedStepsKeysBySongId)) };
+  return { replaceEditedSongIds: new Set(settings.replaceEditedSongIds), removeFromGameSongIds: new Set(settings.removeFromGameSongIds), keepInGameSongIds: new Set(settings.keepInGameSongIds), updateSongIds: new Set(settings.updateSongIds), stepsKeysBySongId: new Map(Object.entries(settings.pressedStepsKeysBySongId)), partyStepsKeysByListId: new Map(Object.entries(settings.pressedPartyStepsKeysByListId).map(([partyListId, stepsKeysBySongId]) => [partyListId, new Map(Object.entries(stepsKeysBySongId))])) };
 }
 
 /** Once a sync has acted on a choice it is done, so it never repeats by surprise. */
 function withSettledChoices({ settings, outcome }: { settings: DesktopSettings; outcome: SyncOutcome }): DesktopSettings {
   const openChoices = getOpenChoices({ choices: buildPlayerChoices(settings), finalPlan: outcome.finalPlan });
-  return { ...settings, updateSongIds: [...openChoices.updateSongIds], replaceEditedSongIds: [...openChoices.replaceEditedSongIds], removeFromGameSongIds: [...openChoices.removeFromGameSongIds], keepInGameSongIds: [...(openChoices.keepInGameSongIds ?? [])], pressedStepsKeysBySongId: Object.fromEntries(openChoices.stepsKeysBySongId ?? []) };
+  return { ...settings, updateSongIds: [...openChoices.updateSongIds], replaceEditedSongIds: [...openChoices.replaceEditedSongIds], removeFromGameSongIds: [...openChoices.removeFromGameSongIds], keepInGameSongIds: [...(openChoices.keepInGameSongIds ?? [])], pressedStepsKeysBySongId: Object.fromEntries(openChoices.stepsKeysBySongId ?? []), pressedPartyStepsKeysByListId: Object.fromEntries([...(openChoices.partyStepsKeysByListId ?? [])].map(([partyListId, stepsKeysBySongId]) => [partyListId, Object.fromEntries(stepsKeysBySongId)])) };
+}
+
+/** A full disk is the same to the player whether a song or one of Sync's own files didn't fit, so both say it alike. */
+function getSyncStoppedProblem(error: unknown): string {
+  if (error instanceof SongsFolderError && error.failure === 'disk-full') return toSongWriteError(error).message;
+  return error instanceof SongsFolderError || error instanceof SongWriteError ? error.message : SYNC_STOPPED_PROBLEM;
 }
 
 function delay(milliseconds: number): Promise<void> {

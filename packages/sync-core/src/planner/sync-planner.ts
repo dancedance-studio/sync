@@ -137,8 +137,7 @@ function buildPartyFolderPlans({ input, partyLists, partyFolderNamesById }: { in
 /** Copies of the list's ready songs, planned like layout songs but all in the list's own folder. */
 function planSyncedPartyFolder(options: { partyList: PartyListToSync; groupName: string; checks: readonly InstalledSongCheck[]; input: SyncPlanInput }): PartyFolderPlan {
   const { partyList, groupName, checks } = options;
-  // "Use library version" is pressed on the row of the layout's copy. Nobody was asked about edits in this one, so they stay.
-  const input: SyncPlanInput = { ...options.input, choices: { ...options.input.choices, replaceEditedSongIds: new Set() } };
+  const input: SyncPlanInput = { ...options.input, choices: getPartyListChoices({ partyList, choices: options.input.choices }) };
   const checksBySongId = new Map(checks.map((check) => [check.installedSong.librarySongId, check]));
   const songs = getSongsOnce(partyList.songs).flatMap((song) => getSongToPlan({ song, check: checksBySongId.get(song.librarySongId) }) ?? []);
   const targetPathsBySongId = getSongFolderPaths({
@@ -161,6 +160,16 @@ function planSyncedPartyFolder(options: { partyList: PartyListToSync; groupName:
     ],
     forgetActions: leftChecks.filter((check) => !isStillOurs(check)).map((check) => buildForgetAction(check)),
   };
+}
+
+/**
+ * Edits in this list's copies go only by a press on this list. The one on the song's normal row is about the layout's
+ * copy, and a hidden song has no steps on superstep to bring instead.
+ */
+function getPartyListChoices({ partyList, choices }: { partyList: PartyListToSync; choices: PlayerChoices }): PlayerChoices {
+  const stepsKeysBySongId = choices.partyStepsKeysByListId?.get(partyList.partyListId) ?? new Map<string, string>();
+  const hiddenSongIds = new Set(partyList.songs.filter((song) => song.hidden).map((song) => song.librarySongId));
+  return { ...choices, stepsKeysBySongId, replaceEditedSongIds: new Set([...stepsKeysBySongId.keys()].filter((librarySongId) => !hiddenSongIds.has(librarySongId))) };
 }
 
 /**

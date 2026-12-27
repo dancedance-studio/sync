@@ -2,8 +2,11 @@ import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promis
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { buildSongFolderMarkerText, getChartHash, getStepsKey, SONG_FOLDER_MARKER_FILE_NAME, type InstalledSong, type InstalledSongsRecord, type SongsPath, type StartedWrite } from '@dancedance/sync-core';
+import { buildSongFolderMarkerText, getChartHash, getStepsKey, SONG_FOLDER_MARKER_FILE_NAME, SongsFolderError, type InstalledSong, type InstalledSongsRecord, type SongsPath, type StartedWrite } from '@dancedance/sync-core';
 import { buildDefaultSettings, type DesktopSettings } from './desktop-settings';
+import type { DesktopSyncState } from '../shared/bridge-types';
+import { JsonFileStore } from './json-file-store';
+import { NodeSongsFolder } from './node-songs-folder';
 import { SyncController, type SyncControllerOptions } from './sync-controller';
 
 vi.mock('electron', () => ({}));
@@ -22,6 +25,11 @@ let workFolder: string;
 let copiedText = '';
 let librarySongs: unknown[];
 let isGameRunning: boolean;
+/** What goes wrong with a request, by the end of its path ('' for every one); the rest is answered. */
+let brokenPaths: Map<string, 'no-answer' | 'our-error'>;
+let partyLists: unknown[] | null;
+let states: DesktopSyncState[];
+let supportLines: string[];
 /** The versions the team hid or removed; null: a site from before that list. */
 let withdrawnSongIds: { songIds: string[]; removedForGoodSongIds?: string[] } | null;
 
@@ -30,7 +38,11 @@ beforeEach(async () => {
   librarySongs = [LIBRARY_SONG];
   withdrawnSongIds = null;
   isGameRunning = false;
-  vi.stubGlobal('fetch', (url: string) => Promise.resolve(answerLikeTheSite(new URL(url).pathname)));
+  brokenPaths = new Map();
+  partyLists = null;
+  states = [];
+  supportLines = [];
+  vi.stubGlobal('fetch', (url: string) => Promise.resolve().then(() => answerOrBreak(new URL(url).pathname)));
   const record: InstalledSongsRecord = { version: 1, installedSongs: [INSTALLED_SONG], ownedGroupNames: ['superstep'] };
   await writeSongFile({ fileName: 'Night Drive.ssc', text: LIBRARY_STEPS });
   await writeSongFile({ fileName: SONG_FOLDER_MARKER_FILE_NAME, text: buildSongFolderMarkerText(INSTALLED_SONG) });
@@ -40,11 +52,19 @@ beforeEach(async () => {
 
 afterEach(async () => {
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
   await rm(workFolder, { recursive: true, force: true });
 });
 
+function answerOrBreak(pathname: string): Response {
+  const breakage = [...brokenPaths].find(([pathEnd]) => pathname.endsWith(pathEnd))?.[1];
+  if (breakage === 'no-answer') throw new TypeError('fetch failed');
+  return breakage === 'our-error' ? Response.json({ error: 'Broken.' }, { status: 500 }) : answerLikeTheSite(pathname);
+}
+
 function answerLikeTheSite(pathname: string): Response {
   if (pathname === '/api/sync/library') return Response.json(librarySongs);
+  if (pathname === '/api/sync/party-lists' && partyLists) return Response.json({ partyLists });
   if (pathname === '/api/sync/library/removed' && withdrawnSongIds) return Response.json(withdrawnSongIds);
   if (pathname === `/api/sync/songs/${SONG_ID}/ssc`) return new Response(LIBRARY_STEPS);
   return Response.json({ error: 'Not found.' }, { status: 404 });
@@ -82,7 +102,7 @@ async function startController(): Promise<SyncController> {
     dataFolder: path.join(workFolder, 'data'), appDataFolder: workFolder, siteUrl: 'https://site.test', appVersion: '0.0.0', computerName: 'PC', systemName: 'Windows 11',
     tokenStore: { load: () => Promise.resolve('device-token') }, pairedBrowserStore: { load: () => Promise.resolve([]), save: () => Promise.resolve() }, bridgeOrigins: [], audioBridge: {}, appUpdater: null,
     startWithWindows: { command: null, apply: () => undefined }, readInstallerChoices: () => Promise.resolve(null),
-    services: { isGameRunning: () => Promise.resolve(isGameRunning), writeClipboard: (text: string) => { copiedText = text; return Promise.resolve(); } }, onStateChange: () => undefined, logSupportLine: () => undefined,
+    services: { isGameRunning: () => Promise.resolve(isGameRunning), writeClipboard: (text: string) => { copiedText = text; return Promise.resolve(); } }, onStateChange: (state: DesktopSyncState) => { states.push(state); }, logSupportLine: (line: string) => { supportLines.push(line); },
   };
   const controller = new SyncController(options as unknown as SyncControllerOptions);
   await controller.initialize();
@@ -278,5 +298,212 @@ describe('a player’s version of a song', () => {
     await saveSettings({ activity: [{ librarySongId: SONG_ID, kind: 'added', at: '2026-12-24T10:00:00Z', folderPath: SONG_FOLDER }] });
     await (await startController()).copyActivityDetails();
     expect(copiedText).toContain('\n2026-12-24T10:00:00Z added superstep/Night Drive');
+  });
+});
+
+describe('superstep that can’t be read', () => {
+  it.each([
+    ['no-answer', 'Couldn’t reach superstep', 'Maybe your internet is off. We try again by ourselves.'],
+    ['our-error', 'superstep had an error', 'It’s not your internet. We try again by ourselves.'],
+  ] as const)('is said once for %s, with no raw error, and never as synced or empty', async (reason, title, summaryText) => {
+    brokenPaths.set('', reason);
+    const controller = await startController();
+    await controller.syncNow();
+    await controller.syncNow();
+    const state = await controller.getState();
+    expect(state).toMatchObject({ libraryFault: { reason, hasSongsInGame: true, isTryingByItself: true }, hasLibraryAnswered: false, problem: null, trayStatus: reason, finishedSync: null, lastSyncAt: null, activity: [{ textBefore: title, summaryText }] });
+    expect(state.activity).toHaveLength(1);
+    expect(states.map((published) => published.trayStatus)).not.toContain('synced');
+    expect(JSON.stringify({ ...state, dancedanceGenerator: null })).not.toMatch(/site\.test\/api|fetch failed/);
+    expect(supportLines[0]).toContain(reason === 'no-answer' ? 'https://site.test/api/sync/' : 'DancedanceApiError 500: Broken.');
+    expect(supportLines.join('\n')).not.toContain('device-token');
+  });
+
+  it('stays said while Sync tries again, and goes when superstep answers', async () => {
+    brokenPaths.set('', 'no-answer');
+    const controller = await startController();
+    await controller.syncNow();
+    states = [];
+    await controller.syncNow();
+    expect(states.filter((state) => state.syncRun).every((state) => state.libraryFault?.reason === 'no-answer' && state.trayStatus === 'syncing')).toBe(true);
+    brokenPaths.clear();
+    await controller.syncNow();
+    expect(await controller.getState()).toMatchObject({ libraryFault: null, hasLibraryAnswered: true, trayStatus: 'synced', songs: [{ status: 'synced' }] });
+    brokenPaths.set('', 'no-answer');
+    await controller.syncNow();
+    const { activity, songs, lastSyncAt } = await controller.getState();
+    expect([activity.length, songs.length, lastSyncAt === null]).toEqual([2, 1, false]);
+  });
+
+  it('promises no trying by itself while the player paused Sync', async () => {
+    await saveSettings({ isBackgroundSyncOn: false });
+    brokenPaths.set('', 'our-error');
+    const controller = await startController();
+    await controller.syncNow();
+    expect(await controller.getState()).toMatchObject({ libraryFault: { isTryingByItself: false }, trayStatus: 'paused', activity: [{ summaryText: 'It’s not your internet.' }] });
+  });
+
+  it('says "Syncing…" in the tray from the start until the first answer', async () => {
+    await (await startController()).syncNow();
+    const trayStatuses = states.map((state) => state.trayStatus);
+    expect(trayStatuses.lastIndexOf('syncing')).toBeLessThan(trayStatuses.indexOf('synced'));
+    expect(trayStatuses.slice(0, trayStatuses.indexOf('synced')).every((trayStatus) => trayStatus === 'syncing')).toBe(true);
+  });
+
+  it('doesn’t say the library is empty when StepMania held up the first sync', async () => {
+    isGameRunning = true;
+    const controller = await startController();
+    await controller.syncNow();
+    expect(await controller.getState()).toMatchObject({ hasLibraryAnswered: false, libraryFault: null, trayStatus: 'needs-attention' });
+  });
+});
+
+describe('a song that couldn’t sync', () => {
+  const UPDATED_SONG = { ...LIBRARY_SONG, chartVersion: 'v2' };
+
+  it.each([['no-answer', 'No connection'], ['our-error', 'Our error']] as const)('says so for %s, keeps the old steps, and "Try again" brings it', async (reason, note) => {
+    librarySongs = [UPDATED_SONG];
+    brokenPaths.set('/ssc', reason);
+    const controller = await startController();
+    await controller.syncNow();
+    await controller.syncNow();
+    const state = await controller.getState();
+    expect(state).toMatchObject({ songs: [{ status: 'could-not-sync', note, failure: { reason, isInGame: true } }], trayStatus: 'needs-attention', finishedSync: { failure: { reason, failedSongCount: 1, failedSongTitle: 'Night Drive', otherSongCount: null, hasSongsInGame: true } } });
+    expect(state.activity).toMatchObject([{ textBefore: 'Couldn’t sync ', highlightedText: 'Night Drive', details: [{ value: 'The steps from before' }, { value: 'On your next sync' }] }]);
+    expect(await readSteps()).toBe(LIBRARY_STEPS);
+    await controller.copyActivityDetails();
+    expect(copiedText).toContain('Couldn’t sync Night Drive — ');
+    brokenPaths.clear();
+    states = [];
+    await controller.runSongAction({ librarySongId: SONG_ID, action: 'sync' });
+    expect(states.some((published) => published.syncRun && published.songs[0]?.status === 'syncing')).toBe(true);
+    expect(await controller.getState()).toMatchObject({ songs: [{ status: 'synced' }], trayStatus: 'synced', finishedSync: { failure: null } });
+  });
+
+  it.each([
+    ['the game, which started in the middle of the sync', true, 'Game is open', 'StepMania is open. Close it, then try again.'],
+    ['another program', false, 'File is in use', 'Another program is using this song. Close it, then try again.'],
+  ])('says that its file is in use by %s', async (_name, doesGameStart, note, summaryText) => {
+    librarySongs = [UPDATED_SONG];
+    vi.spyOn(NodeSongsFolder.prototype, 'writeText').mockImplementation(() => {
+      isGameRunning = doesGameStart;
+      return Promise.reject(new SongsFolderError({ failure: 'locked', message: 'EBUSY' }));
+    });
+    const controller = await startController();
+    await controller.syncNow();
+    expect(await controller.getState()).toMatchObject({ songs: [{ status: 'could-not-sync', note }], activity: [{ highlightedText: 'Night Drive', summaryText }], trayStatus: 'needs-attention' });
+    await controller.copyActivityDetails();
+    expect(copiedText).toContain(`${summaryText} (locked)`);
+    expect(supportLines.join('\n')).toContain('SongWriteError locked: ');
+  });
+
+  it('opens an Activity an older Sync saved, and settings without the new places', async () => {
+    const oldSettings = Object.fromEntries(Object.entries(buildDefaultSettings()).filter(([name]) => name !== 'pressedPartyStepsKeysByListId'));
+    await writeDataFile({ fileName: 'settings.json', value: { ...oldSettings, game: { gameName: 'StepMania 5', songsFolderPath: path.join(workFolder, 'Songs') }, activity: [{ librarySongId: SONG_ID, kind: 'failed', at: '2026-12-24T10:00:00Z', folderPath: SONG_FOLDER, failure: 'download-failed', message: 'An old sentence.' }] } });
+    const controller = await startController();
+    await controller.syncNow();
+    expect((await controller.getState()).activity.at(-1)).toMatchObject({ textBefore: 'Couldn’t save ', highlightedText: 'Night Drive', summaryText: 'An old sentence.' });
+  });
+});
+
+describe('a sync that stops with a problem', () => {
+  it.each([
+    ['a known drive', 'C:', 'Your disk is full. Free up space on C:, then try again.'],
+    ['no known drive', null, 'Your disk is full. Free up some space, then try again.'],
+  ])('says that the disk is full when Sync can’t save its own files, with %s, and shows no result of an earlier sync', async (_name, driveName, problem) => {
+    const controller = await startController();
+    await controller.syncNow();
+    expect(await controller.getState()).toMatchObject({ problem: null, finishedSync: { needsYouCount: 0 } });
+    vi.spyOn(JsonFileStore.prototype, 'save').mockRejectedValue(new SongsFolderError({ failure: 'disk-full', message: 'ENOSPC: no space left on device, write', driveName }));
+    await controller.syncNow();
+    expect(await controller.getState()).toMatchObject({ problem, finishedSync: null });
+    expect(supportLines.join('\n')).toContain('ENOSPC');
+    vi.restoreAllMocks();
+    await controller.syncNow();
+    expect(await controller.getState()).toMatchObject({ problem: null, finishedSync: { needsYouCount: 0 } });
+  });
+
+  it.each([['no-answer'], ['our-error']] as const)('shows no result of an earlier sync after %s either', async (reason) => {
+    const controller = await startController();
+    await controller.syncNow();
+    brokenPaths.set('', reason);
+    await controller.syncNow();
+    expect(await controller.getState()).toMatchObject({ libraryFault: { reason }, finishedSync: null });
+  });
+});
+
+describe('superstep that can’t be read while the disk is full', () => {
+  it('stays said, the disk goes to the support log, and the next sync runs', async () => {
+    const controller = await startController();
+    brokenPaths.set('', 'no-answer');
+    vi.spyOn(JsonFileStore.prototype, 'save').mockRejectedValue(new SongsFolderError({ failure: 'disk-full', message: 'ENOSPC: no space left on device, write', driveName: 'C:' }));
+    await expect(controller.syncNow()).resolves.toBeUndefined();
+    expect(await controller.getState()).toMatchObject({ libraryFault: { reason: 'no-answer' }, problem: null, syncRun: null });
+    expect(supportLines.join('\n')).toContain('ENOSPC');
+    vi.restoreAllMocks();
+    brokenPaths.clear();
+    await controller.syncNow();
+    expect(await controller.getState()).toMatchObject({ libraryFault: null, songs: [{ status: 'synced' }] });
+  });
+});
+
+describe('“Use library version” on one party list’s copy', () => {
+  const MY_STEPS = 'the player’s own steps';
+  const getPartyStepsPath = (groupName: string): string => path.join(workFolder, 'Songs', groupName, 'Night Drive', 'Night Drive.ssc');
+  const buildList = (name: string) => ({ id: `party_${name.toLowerCase()}`, slug: name.toLowerCase(), name, gameFolderName: `Party - ${name}`, endsAt: null, songs: [LIBRARY_SONG] });
+  const FRIDAY_PRESS = { partyListId: 'party_friday', librarySongId: SONG_ID, action: 'replace-with-dancedance' } as const;
+
+  /** Night Drive in the normal folder and in two party lists, each copy with the player's own steps. */
+  async function startWithEditedCopies(): Promise<SyncController> {
+    partyLists = [buildList('Friday'), buildList('Saturday')];
+    const partyFolders = ['Friday', 'Saturday'].map((name) => ({ partyListId: `party_${name.toLowerCase()}`, baseName: `Party - ${name}`, groupName: `Party - ${name}`, installedSongs: [{ ...INSTALLED_SONG, installId: `install-${name}`, folderPath: [`Party - ${name}`, 'Night Drive'] }] }));
+    for (const { groupName, installedSongs: [copy] } of partyFolders) {
+      await mkdir(path.dirname(getPartyStepsPath(groupName)), { recursive: true });
+      await writeFile(getPartyStepsPath(groupName), MY_STEPS, 'utf8');
+      await writeFile(path.join(path.dirname(getPartyStepsPath(groupName)), SONG_FOLDER_MARKER_FILE_NAME), buildSongFolderMarkerText(copy ?? INSTALLED_SONG), 'utf8');
+    }
+    await writeSongFile({ fileName: 'Night Drive.ssc', text: MY_STEPS });
+    await writeDataFile({ fileName: 'installed-songs.json', value: { version: 1, installedSongs: [INSTALLED_SONG], ownedGroupNames: ['superstep', 'Party - Friday', 'Party - Saturday'], partyFolders } });
+    const controller = await startController();
+    await controller.syncNow();
+    return controller;
+  }
+
+  const readAllSteps = () => Promise.all([readSteps(), readFile(getPartyStepsPath('Party - Friday'), 'utf8'), readFile(getPartyStepsPath('Party - Saturday'), 'utf8')]);
+
+  it('replaces that copy only, once, and is then forgotten', async () => {
+    const controller = await startWithEditedCopies();
+    expect((await controller.getState()).partyFolders.map((partyFolder) => partyFolder.songsWithOwnSteps)).toEqual([[{ librarySongId: SONG_ID, title: 'Night Drive' }], [{ librarySongId: SONG_ID, title: 'Night Drive' }]]);
+    await controller.runPartyCopyAction(FRIDAY_PRESS);
+    expect(await readAllSteps()).toEqual([MY_STEPS, expect.stringContaining('#TITLE:Night Drive;'), MY_STEPS]);
+    expect((await readSettings()).pressedPartyStepsKeysByListId).toEqual({});
+  });
+
+  it('pressed while StepMania runs never replaces steps saved after it, also not after a restart', async () => {
+    const controller = await startWithEditedCopies();
+    isGameRunning = true;
+    await controller.runPartyCopyAction(FRIDAY_PRESS);
+    await writeFile(getPartyStepsPath('Party - Friday'), 'newer own steps', 'utf8');
+    isGameRunning = false;
+    const restarted = await startController();
+    await restarted.syncNow();
+    expect(await readAllSteps()).toEqual([MY_STEPS, 'newer own steps', MY_STEPS]);
+    expect((await readSettings()).pressedPartyStepsKeysByListId).toEqual({});
+  });
+
+  it('can be taken back with "Keep mine" while it waits', async () => {
+    const controller = await startWithEditedCopies();
+    isGameRunning = true;
+    await controller.runPartyCopyAction(FRIDAY_PRESS);
+    await controller.runPartyCopyAction({ ...FRIDAY_PRESS, action: 'keep-mine' });
+    isGameRunning = false;
+    await controller.syncNow();
+    expect(await readAllSteps()).toEqual([MY_STEPS, MY_STEPS, MY_STEPS]);
+  });
+
+  it('changes nothing for the copy in the normal folder’s own press either way', async () => {
+    const controller = await startWithEditedCopies();
+    await controller.runSongAction({ librarySongId: SONG_ID, action: 'replace-with-dancedance' });
+    expect(await readAllSteps()).toEqual([expect.stringContaining('#TITLE:Night Drive;'), MY_STEPS, MY_STEPS]);
   });
 });

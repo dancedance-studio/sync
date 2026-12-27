@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { FAKE_GAME, FAKE_SONG_ROWS } from '../fake-data/fake-sync-data';
 import { PhoneStatusView } from '../phone/phone-status-view';
 import { SyncShell } from '../shell/sync-shell';
+import { SyncTopBar } from '../shell/sync-top-bar';
 import { SyncLoadingPanel } from '../songs/sync-home-screen';
 import syncUiCss from '../styles/sync-ui.css?raw';
 import { DiskFullState, EmptyLibraryState, NeedsAudioBanner, PermissionLostState, SongFolderLockedState, SongsFolderMissingState } from './empty-and-error-states';
@@ -45,6 +46,25 @@ describe('PhoneStatusView', () => {
     expect(screen.queryByText(/Chrome|Edge/)).toBeNull();
     expect(screen.getAllByRole('listitem')).toHaveLength(3);
     expect(screen.queryByRole('button')).toBeNull();
+  });
+});
+
+describe('SyncTopBar in a small window of the app', () => {
+  const SMALL_WINDOW_CSS = /@media \(max-width: 999px\) \{\n(.*?)\n\}/s.exec(syncUiCss)?.[1] ?? '';
+
+  it('keeps "Change" and the switch, whose explanation is a tooltip, and leaves out the folder and the audio', () => {
+    render(<SyncTopBar platform="desktop" game={FAKE_GAME} audioSources={{ sourceNames: ['My music folder'] }} lastSync={null} isSyncing={false} onSyncNow={vi.fn()} onChangeGame={vi.fn()} onManageAudioSources={vi.fn()} backgroundSync={{ isOn: true, onToggle: vi.fn() }} />);
+    const hiddenSelectors = (/^(.*) \{ display: none; \}$/m.exec(SMALL_WINDOW_CSS)?.[1] ?? '').split(', ');
+    const hiddenTexts = hiddenSelectors.map((selector) => document.querySelector(selector.trim())?.textContent);
+    expect(hiddenTexts).toEqual([FAKE_GAME.songsFolderPath, 'Audio1 sourceManageMy music folder', 'Keeps syncing from the tray when this window is closed.']);
+    expect(screen.getByRole('button', { name: /^Change game/ }).matches(hiddenSelectors.join(', '))).toBe(false);
+    expect(screen.getByRole('switch', { name: 'Background sync: On' }).parentElement?.title).toBe('Keeps syncing from the tray when this window is closed.');
+  });
+
+  it('changes nothing on the website', () => {
+    const selectors = SMALL_WINDOW_CSS.split('\n').flatMap((rule) => (rule.split('{')[0] ?? '').split(','));
+    expect(selectors.length).toBeGreaterThan(0);
+    expect(selectors.every((selector) => selector.includes('.sv-sync-top-bar--desktop'))).toBe(true);
   });
 });
 

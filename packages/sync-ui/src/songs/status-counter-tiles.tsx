@@ -1,20 +1,24 @@
-import type { SongSyncStatus } from '@dancedance/sync-core';
 import type { ReactElement } from 'react';
 import { Icon } from '../icons/icon';
 import { joinClassNames } from '../shared/class-names';
 import { COUNTED_SONG_STATUSES, getStatusToneClassName, SONG_STATUS_DISPLAYS } from '../status/song-status';
+import type { SongRowStatus } from '../sync-ui-types';
 
 export interface StatusCounterTilesProps {
-  countsByStatus: ReadonlyMap<SongSyncStatus, number>;
-  selectedStatus: SongSyncStatus | null;
-  onSelectStatus: (status: SongSyncStatus | null) => void;
+  countsByStatus: ReadonlyMap<SongRowStatus, number>;
+  selectedStatus: SongRowStatus | null;
+  onSelectStatus: (status: SongRowStatus | null) => void;
 }
 
-/** One counter per status; pressing one shows only those songs, pressing it again shows all. */
+/**
+ * One counter per status; pressing one shows only those songs, pressing it again shows all. A chosen "Couldn’t sync" stays
+ * at 0, so the player can still leave it.
+ */
 export function StatusCounterTiles({ countsByStatus, selectedStatus, onSelectStatus }: StatusCounterTilesProps): ReactElement {
+  const shownStatuses = COUNTED_SONG_STATUSES.filter((status) => status !== 'could-not-sync' || countsByStatus.has(status) || status === selectedStatus);
   return (
     <div className="sv-sync-counter-tiles" role="group" aria-label="Filter by status">
-      {COUNTED_SONG_STATUSES.map((status) => {
+      {shownStatuses.map((status) => {
         const isSelected = status === selectedStatus;
         const display = SONG_STATUS_DISPLAYS[status];
         return (

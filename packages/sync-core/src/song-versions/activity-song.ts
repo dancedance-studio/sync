@@ -1,4 +1,4 @@
-import { isGeneratedSongActivityEvent, type ActivityLogEvent } from '../generators/generated-song-activity';
+import type { ActivityLogEvent } from '../generators/generated-song-activity';
 import type { KnownSong } from './known-song';
 import { WITHHELD_VERSION } from './player-version';
 import { getSongVersionWords } from './version-words';
@@ -28,9 +28,15 @@ export function buildActivitySongOrNull({ librarySongId, song, folderName, versi
  */
 export function withRemovedVersionsForgotten({ events, withdrawalsBySongId }: { events: readonly ActivityLogEvent[]; withdrawalsBySongId: ReadonlyMap<string, VersionWithdrawal> }): ActivityLogEvent[] {
   return events.map((event) => {
-    if (isGeneratedSongActivityEvent(event) || !event.song || event.song.makerName === null) return event;
-    const withdrawal = withdrawalsBySongId.get(event.librarySongId);
-    if (withdrawal === undefined || withdrawal === 'hidden') return event;
-    return { ...event, song: { ...event.song, makerName: WITHHELD_VERSION.maker.name, labelText: null } };
+    if (event.kind === 'songs-not-synced') return { ...event, songs: event.songs.map((notSyncedSong) => withRemovedVersionForgotten({ line: notSyncedSong, withdrawalsBySongId })) };
+    if (event.kind === 'library-not-read' || event.kind === 'generated-song') return event;
+    return withRemovedVersionForgotten({ line: event, withdrawalsBySongId });
   });
+}
+
+function withRemovedVersionForgotten<Line extends { librarySongId: string; song?: ActivitySong }>({ line, withdrawalsBySongId }: { line: Line; withdrawalsBySongId: ReadonlyMap<string, VersionWithdrawal> }): Line {
+  if (!line.song || line.song.makerName === null) return line;
+  const withdrawal = withdrawalsBySongId.get(line.librarySongId);
+  if (withdrawal === undefined || withdrawal === 'hidden') return line;
+  return { ...line, song: { ...line.song, makerName: WITHHELD_VERSION.maker.name, labelText: null } };
 }

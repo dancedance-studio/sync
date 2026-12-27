@@ -96,6 +96,19 @@ describe('carryOutSyncPlan', () => {
     expect(findInstalledSong({ record: game.record, librarySongId: 'a' })?.chartVersion).toBe('v2');
   });
 
+  it('leaves the old steps as they were, and nothing beside them, when the new ones don’t fit on the disk', async () => {
+    const game = new SyncedGame();
+    await game.sync({ librarySongs: [CHEAP_THRILLS] });
+    const folder = ['superstep', 'Cheap Thrills'];
+    const oldSteps = await game.songsFolder.readText([...folder, 'Cheap Thrills.ssc']);
+    const oldEntries = await game.songsFolder.listEntries(folder);
+    game.songsFolder.failWritesAfter({ count: 0, failure: 'disk-full' });
+    const result = await game.sync({ librarySongs: [{ ...CHEAP_THRILLS, chartVersion: 'v2' }] });
+    expect(result.events).toMatchObject([{ kind: 'failed', failure: 'disk-full' }]);
+    expect(await game.songsFolder.listEntries(folder)).toEqual(oldEntries);
+    expect(await game.songsFolder.readText([...folder, 'Cheap Thrills.ssc'])).toBe(oldSteps);
+  });
+
   it('writes only the pictures that changed when it updates a song', async () => {
     const game = new SyncedGame();
     await game.sync({ librarySongs: [CHEAP_THRILLS] });
@@ -111,13 +124,13 @@ describe('carryOutSyncPlan', () => {
     expect(game.songsFolder.readBytes(oldBanner.path)).toEqual(BANNER_BYTES);
   });
 
-  it('says to close StepMania when the game holds the folder, and keeps the old steps', async () => {
+  it('says to close what holds the folder, and keeps the old steps', async () => {
     const game = new SyncedGame();
     await game.sync({ librarySongs: [CHEAP_THRILLS] });
     game.songsFolder.lock(['superstep', 'Cheap Thrills', 'Cheap Thrills.ssc']);
     const result = await game.sync({ librarySongs: [{ ...CHEAP_THRILLS, chartVersion: 'v2' }] });
     expect(result.events).toMatchObject([{ kind: 'failed', failure: 'locked' }]);
-    expect(result.events[0]?.message).toContain('Close StepMania');
+    expect(result.events[0]?.message).toBe('Your game or another program is using this song. Close it, then try again.');
     expect(findInstalledSong({ record: game.record, librarySongId: 'a' })?.chartVersion).toBe('v1');
   });
 

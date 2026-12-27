@@ -5,6 +5,10 @@ import { getChartHash } from './chart-hash';
 /** The files StepMania reads steps from. */
 const STEPS_FILE_PATTERN = /\.(?:ssc|sma|sm|dwi)$/i;
 
+export function isStepsFileName(fileName: string): boolean {
+  return STEPS_FILE_PATTERN.test(fileName);
+}
+
 /** Each steps file's hash; null for a file Sync wrote that is gone. */
 export type StepsHashesByFileName = Readonly<Record<string, string | null>>;
 
@@ -13,7 +17,7 @@ export async function readStepsHashes({ songsFolder, folderPath, writtenFileName
   const writtenNameKeys = new Set(writtenFileNames.map(getNameKey));
   const entries = await songsFolder.listEntries(folderPath);
   // Names that start with a dot are the system's own notes about a file (macOS writes them on USB sticks), not steps.
-  const addedFileNames = entries.filter((entry) => !entry.isFolder && !entry.name.startsWith('.') && STEPS_FILE_PATTERN.test(entry.name) && !writtenNameKeys.has(getNameKey(entry.name))).map((entry) => entry.name);
+  const addedFileNames = entries.filter((entry) => !entry.isFolder && !entry.name.startsWith('.') && isStepsFileName(entry.name) && !writtenNameKeys.has(getNameKey(entry.name))).map((entry) => entry.name);
   const hashes = await Promise.all([...writtenFileNames, ...addedFileNames].map(async (fileName) => {
     const text = await songsFolder.readText(buildSongsPath(...folderPath, fileName));
     return [fileName, text === null ? null : getChartHash(text)] as const;

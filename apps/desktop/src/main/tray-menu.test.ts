@@ -30,6 +30,8 @@ describe('the tray menu', () => {
     expect(getTrayStatusLine({ view: { status: 'syncing', lastSyncAt: '2026-10-23T18:42:00Z' }, now: NOW })).toBe('Syncing…');
     expect(getTrayStatusLine({ view: { status: 'needs-attention', lastSyncAt: null }, now: NOW })).toBe('! Needs attention');
     expect(getTrayStatusLine({ view: { status: 'paused', lastSyncAt: null }, now: NOW })).toBe('Paused');
+    expect(getTrayStatusLine({ view: { status: 'no-answer', lastSyncAt: '2026-10-23T18:42:00Z' }, now: NOW })).toBe('! Couldn’t reach superstep');
+    expect(getTrayStatusLine({ view: { status: 'our-error', lastSyncAt: null }, now: NOW })).toBe('! superstep had an error');
     expect(getTrayStatusLine({ view: { status: 'synced', lastSyncAt: null }, now: NOW })).toBe('✓ Synced');
     expect(getTrayStatusLine({ view: { status: 'synced', lastSyncAt: '2026-10-23T15:30:00Z' }, now: NOW })).toBe('✓ Synced · 3 h ago');
   });

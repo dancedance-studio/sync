@@ -1,14 +1,17 @@
 import { getChartHash } from '../ownership/chart-hash';
 import { checkInstalledSong, type InstalledSongCheck } from '../ownership/installed-song-check';
 import type { InstalledSong } from '../ownership/installed-songs';
+import { getSyncFaultReasonOrNull, SYNC_FAULT_MESSAGES } from '../network/sync-fault-reason';
 import type { StartedWrite } from '../ownership/started-writes';
 import { getStepsKey } from '../ownership/steps-key';
 import { buildSongFolderMarkerText, SONG_FOLDER_MARKER_FILE_NAME } from '../ownership/song-folder-marker';
+import { SignedOutError } from '../dancedance-api/dancedance-api-types';
 import type { SyncAction } from '../planner/sync-plan-types';
 import type { KnownSong } from '../song-versions/known-song';
 import { buildPlayerSsc } from '../ssc/player-ssc';
 import { SongsFolderError, type SongsFolder } from '../songs-folder/songs-folder';
 import { buildSongsPath, getNameKey, type SongsPath } from '../songs-folder/songs-path';
+import { NEW_FILE_SUFFIX, replacePictures, withSuffix } from './replaced-pictures';
 import { SongWriteError, toSongWriteError } from './song-write-error';
 
 /** The music keeps one plain name in every song folder, so it never needs escaping inside the song file. */
@@ -16,8 +19,6 @@ export const MUSIC_BASE_NAME = 'music';
 export const VIDEO_BASE_NAME = 'video';
 /** Hidden from StepMania and most file browsers by the leading dot, while a song is being written. */
 export const TEMPORARY_FOLDER_PREFIX = '.dancedance-new-';
-/** The new song file, beside the old one until it takes its place. */
-export const NEW_FILE_SUFFIX = '.dancedance-new';
 
 /** A song's files on superstep, for one chart version. */
 export interface SongFiles {
@@ -40,6 +41,8 @@ export interface SongWriterDependencies {
   getKnownSong?: (librarySongId: string) => KnownSong | undefined;
   /** Saves the note about a change just before the change is made, so a sync that is cut off can be put right later. */
   onWriteStart?: (startedWrite: StartedWrite) => Promise<void>;
+  /** The error as it came, for a log that support reads; it can hold web addresses, so it is never for the screen. */
+  onSongFailure?: (failure: { librarySongId: string; error: Error }) => void;
 }
 
 type AddAction = Extract<SyncAction, { kind: 'add' }>;
@@ -70,7 +73,8 @@ export async function addSong({ dependencies, action }: { dependencies: SongWrit
     const music = { fileName: musicFileName, shiftSeconds: action.audio.shiftSeconds, videoFileName };
     const sscFileName = `${folderName}.ssc`;
     const sscText = buildPlayerSsc({ sscText: files.sscText, musicFileName, shiftSeconds: music.shiftSeconds, videoFileName });
-    await writeImages({ songsFolder, folder: temporaryPath, files });
+    // The game never looks into this folder, so its pictures need no swap.
+    for (const image of files.images) await songsFolder.writeBytes({ path: [...temporaryPath, ...buildSongsPath(image.fileName)], bytes: image.bytes });
     await songsFolder.writeText({ path: [...temporaryPath, sscFileName], text: sscText });
     const known = dependencies.getKnownSong?.(action.librarySongId);
     const installedSong: InstalledSong = { librarySongId: action.librarySongId, chartVersion: action.chartVersion, installId, folderPath: action.to, chartHashesByFileName: { [sscFileName]: getChartHash(sscText) }, music, installedAt: dependencies.getNow(), ...(known ? { known } : {}) };
@@ -100,8 +104,8 @@ export async function updateSong({ dependencies, action, installedSong }: { depe
     const sscFileName = getUpdatedSscFileName({ action, check: await checkStepsMayChange(change) });
     const sscText = buildPlayerSsc({ sscText: files.sscText, musicFileName: installedSong.music.fileName, shiftSeconds: installedSong.music.shiftSeconds, videoFileName: installedSong.music.videoFileName ?? null });
     const updatedSong: InstalledSong = { ...installedSong, chartVersion: action.chartVersion, chartHashesByFileName: { [sscFileName]: getChartHash(sscText) } };
-    await writeImages({ songsFolder, folder: action.at, files });
     await dependencies.onWriteStart?.({ installId: installedSong.installId, groupName: action.at[0] ?? '', installedSong: updatedSong, partyFolder: null });
+    await replacePictures({ songsFolder, folder: action.at, pictures: files.images });
     await replaceSteps({ change, path: [...action.at, sscFileName], text: sscText });
     await removeOldChartFiles({ songsFolder, installedSong, keptFileName: sscFileName });
     return updatedSong;
@@ -154,25 +158,22 @@ async function fetchFiles({ dependencies, librarySongId, chartVersion }: { depen
   try {
     return await dependencies.libraryFiles.fetchSongFiles({ librarySongId, chartVersion });
   } catch (error) {
-    throw new SongWriteError({ failure: 'download-failed', message: 'The steps couldn’t be downloaded from superstep. Check your internet connection and sync again.', cause: error });
+    throw new SongWriteError({ failure: 'download-failed', message: getDownloadFailedMessage(error), cause: error });
   }
 }
 
-async function writeImages({ songsFolder, folder, files }: { songsFolder: SongsFolder; folder: SongsPath; files: SongFiles }): Promise<void> {
-  for (const image of files.images) {
-    const path = [...folder, ...buildSongsPath(image.fileName)];
-    // An update brings all pictures again, and most of the time none of them changed.
-    if (await songsFolder.hasSameBytes?.({ path, bytes: image.bytes })) continue;
-    await songsFolder.writeBytes({ path, bytes: image.bytes });
-  }
+function getDownloadFailedMessage(error: unknown): string {
+  const reason = getSyncFaultReasonOrNull(error);
+  if (reason !== null) return SYNC_FAULT_MESSAGES[reason];
+  return error instanceof SignedOutError ? error.message : 'The steps couldn’t be downloaded from superstep. Sync again.';
 }
 
 /** Written beside the old file first, so a full disk leaves the old song file as it was. */
 async function replaceSteps({ change, path, text }: { change: PlannedChange; path: SongsPath; text: string }): Promise<void> {
   const { songsFolder } = change;
-  const newPath = [...path.slice(0, -1), `${path.at(-1) ?? ''}${NEW_FILE_SUFFIX}`];
-  await songsFolder.writeText({ path: newPath, text });
+  const newPath = withSuffix({ path, suffix: NEW_FILE_SUFFIX });
   try {
+    await songsFolder.writeText({ path: newPath, text });
     await checkStepsMayChange(change);
     await songsFolder.removeFile(path);
   } catch (error) {

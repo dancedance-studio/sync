@@ -1,5 +1,5 @@
 import type { MenuItemConstructorOptions } from 'electron';
-import type { TrayStatus } from '@dancedance/sync-ui';
+import { SYNC_FAULT_TITLES, type TrayStatus } from '@dancedance/sync-ui';
 import { APP_DISPLAY_NAME } from '../shared/app-name';
 
 export interface TrayActions {
@@ -35,6 +35,7 @@ export function getTrayStatusLine({ view, now }: { view: TrayView; now: Date }):
   if (view.status === 'syncing') return 'Syncing…';
   if (view.status === 'needs-attention') return '! Needs attention';
   if (view.status === 'paused') return 'Paused';
+  if (view.status === 'no-answer' || view.status === 'our-error') return `! ${SYNC_FAULT_TITLES[view.status]}`;
   if (view.lastSyncAt === null) return '✓ Synced';
   return `✓ Synced · ${getTimeAgoText({ pastTime: new Date(view.lastSyncAt), now })}`;
 }

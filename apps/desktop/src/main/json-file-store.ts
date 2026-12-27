@@ -1,5 +1,6 @@
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { buildWriteError } from './node-songs-folder';
 
 /**
  * One JSON file in the app's data folder (the installed-songs record, the settings). Written to a new file and
@@ -29,10 +30,17 @@ export class JsonFileStore<Value> {
     }
   }
 
+  /** A full disk is a SongsFolderError that knows the drive, so the player reads the same as when a song doesn't fit. */
   async save(value: Value): Promise<void> {
-    await mkdir(path.dirname(this.filePath), { recursive: true });
-    const newFilePath = `${this.filePath}.new`;
-    await writeFile(newFilePath, `${JSON.stringify(value, null, 2)}\n`, 'utf8');
-    await rename(newFilePath, this.filePath);
+    const folder = path.dirname(this.filePath);
+    try {
+      await mkdir(folder, { recursive: true });
+      const newFilePath = `${this.filePath}.new`;
+      await writeFile(newFilePath, `${JSON.stringify(value, null, 2)}\n`, 'utf8');
+      await rename(newFilePath, this.filePath);
+    } catch (error) {
+      const writeError = await buildWriteError({ error, folder });
+      throw writeError.failure === 'disk-full' ? writeError : error;
+    }
   }
 }

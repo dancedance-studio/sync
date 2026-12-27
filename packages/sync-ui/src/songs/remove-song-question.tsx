@@ -1,6 +1,7 @@
-import { useEffect, useId, useRef, type KeyboardEvent, type ReactElement } from 'react';
+import { useId, type ReactElement } from 'react';
 import { CoverArt } from '../shared/cover-art';
 import type { SongRemovalView, SongRowView } from '../sync-ui-types';
+import { useSafeQuestion } from './safe-question';
 import { getSongRowTexts, SongVersionLines } from './song-version-text';
 
 const REMOVAL_LIMITS_TEXT = 'Only its folder in the game goes. Your own music file stays.';
@@ -22,14 +23,7 @@ export interface RemoveSongQuestionProps {
 /** Asks before a song is removed, and says which version it is and what stays in the game. */
 export function RemoveSongQuestion({ song, gameFolderPath, removal, onRemove, onCancel }: RemoveSongQuestionProps): ReactElement {
   const questionId = useId();
-  const cancelButtonRef = useRef<HTMLButtonElement>(null);
-  // Not on "Remove": a player who opened the question with Enter and presses it once more must not lose the song.
-  useEffect(() => { cancelButtonRef.current?.focus(); }, []);
-  const handleKeyDown = (event: KeyboardEvent<HTMLElement>): void => {
-    if (event.key !== 'Escape') return;
-    event.stopPropagation();
-    onCancel();
-  };
+  const { safeButtonRef, handleKeyDown } = useSafeQuestion(onCancel);
   const [titleId, rowId, explanationId] = [`${questionId}-title`, `${questionId}-row`, `${questionId}-explanation`];
   return (
     <div className="sv-sync-confirm" role="alertdialog" aria-labelledby={titleId} aria-describedby={removal?.shouldShowRow ? `${rowId} ${explanationId}` : explanationId} onKeyDown={handleKeyDown}>
@@ -42,7 +36,7 @@ export function RemoveSongQuestion({ song, gameFolderPath, removal, onRemove, on
       </div>
       <div className="sv-sync-row">
         <button className="sv-sync-button sv-sync-button--danger sv-sync-button--small" type="button" onClick={onRemove}>Remove</button>
-        <button ref={cancelButtonRef} className="sv-sync-button sv-sync-button--ghost sv-sync-button--small" type="button" onClick={onCancel}>Cancel</button>
+        <button ref={safeButtonRef} className="sv-sync-button sv-sync-button--ghost sv-sync-button--small" type="button" onClick={onCancel}>Cancel</button>
       </div>
     </div>
   );

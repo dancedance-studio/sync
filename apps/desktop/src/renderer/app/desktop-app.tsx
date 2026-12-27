@@ -178,17 +178,19 @@ function renderSongs({ state, bridge, selectedSongId, setSelectedSongId, setCurr
         setCurrentScreen('activity');
       }}
       onDismissFinishedSync={() => void bridge.dismissFinishedSync()}
+      libraryFault={state.libraryFault}
       needsAudioBanner={needsAudioCount >= 3 && state.musicFolders.length === 0 ? { songCount: needsAudioCount, onAddMusicFolder: () => void bridge.addMusicFolder(), onDismiss: () => undefined } : null}
       songs={state.songs}
       partyFolders={state.partyFolders}
       partyListsHref={`${state.siteUrl}/library?tab=party-lists`}
-      emptyState={state.songs.length === 0 && !state.syncRun ? <EmptyLibraryState libraryHref={state.siteUrl} /> : undefined}
+      emptyState={state.hasLibraryAnswered && state.songs.length === 0 && !state.syncRun ? <EmptyLibraryState libraryHref={state.siteUrl} /> : undefined}
       selectedSongDetails={selectedSongId ? (state.songDetailsById[selectedSongId] ?? null) : null}
       onOpenSongDetails={setSelectedSongId}
       onCloseSongDetails={() => {
         setSelectedSongId(null);
       }}
       onSongAction={(request) => void bridge.runSongAction(request)}
+      onPartyCopyAction={(request) => void bridge.runPartyCopyAction(request)}
     />
   );
 }

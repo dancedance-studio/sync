@@ -62,6 +62,8 @@
 /* ---------- Tones: one colour per status, always shown with an icon and a word ---------- */
 .sv-sync-tone--synced { --sv-sync-tone: var(--sv-sync-great); }
 .sv-sync-tone--syncing { --sv-sync-tone: var(--sv-sync-good); }
+.sv-sync-tone--could-not-sync { --sv-sync-tone: #ff8a8a; }
+.sv-sync-tone--no-answer { --sv-sync-tone: #ffd84a; }
 .sv-sync-tone--needs-audio { --sv-sync-tone: var(--sv-sync-gold); }
 .sv-sync-tone--different-edit { --sv-sync-tone: var(--sv-sync-miss); }
 .sv-sync-tone--update-available { --sv-sync-tone: var(--sv-sync-light-blue); }
@@ -176,7 +178,7 @@
 .sv-sync-status-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--sv-sync-tray); }
 .sv-sync-tray-tone--synced { --sv-sync-tray: var(--sv-sync-great); }
 .sv-sync-tray-tone--syncing { --sv-sync-tray: var(--sv-sync-good); }
-.sv-sync-tray-tone--needs-attention { --sv-sync-tray: var(--sv-sync-gold); }
+.sv-sync-tray-tone--needs-attention, .sv-sync-tray-tone--no-answer, .sv-sync-tray-tone--our-error { --sv-sync-tray: var(--sv-sync-gold); }
 .sv-sync-tray-tone--paused { --sv-sync-tray: var(--sv-sync-grey); }
 .sv-sync-signed-in { display: flex; align-items: center; gap: 8px; padding: 4px 4px 0; font-size: 12px; color: var(--sv-sync-text-subtle); }
 .sv-sync-signed-in b { color: var(--sv-sync-text-soft); }
@@ -215,6 +217,7 @@
 .sv-sync-button--ghost:hover { color: #fff; border-color: var(--sv-sync-border-hover); filter: none; }
 .sv-sync-button--go { background: linear-gradient(#c8ff6a, #a4ff00 55%, #73b800); box-shadow: inset 0 1px 0 #fff8; color: #0b1400; }
 .sv-sync-button--danger { background: #2a1418; color: #ffb3b3; border: 1px solid #6a2a32; box-shadow: none; }
+.sv-sync-button--try-again { background: rgba(164, 255, 0, .07); color: #c8ff6a; border: 1.5px solid #6c9f14; }
 .sv-sync-button--danger:hover { color: #fff; border-color: var(--sv-sync-miss); filter: none; }
 .sv-sync-link-button { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 4px; border: 0; background: none; color: var(--sv-sync-link); font: 600 14px/1 var(--sv-sync-font-body); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .sv-sync-link-button:hover { color: var(--sv-sync-link-hover); }
@@ -301,15 +304,33 @@
 .sv-sync-keep-tab-open { display: flex; align-items: center; gap: 8px; color: #ffe48a; }
 .sv-sync-judgment-panel { display: flex; align-items: center; flex-wrap: wrap; gap: 20px; padding: 16px 20px; }
 .sv-sync-judgment-text { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 240px; }
+.sv-sync-judgment-buttons { display: flex; flex: none; gap: 10px; }
 .sv-sync-judgment-text b { color: #fff; font-size: 16px; }
 .sv-sync-judgment { display: inline-block; font-family: var(--sv-sync-font-display); font-style: italic; font-weight: 900; font-stretch: 125%; line-height: 1; -webkit-text-stroke: 2px var(--sv-sync-stage); paint-order: stroke fill; text-shadow: 0 4px 0 var(--sv-sync-stage); }
 .sv-sync-judgment--large { font-size: 48px; }
 .sv-sync-judgment--medium { font-size: 34px; }
+.sv-sync-judgment--small { font-size: 22px; -webkit-text-stroke-width: 0; text-shadow: none; }
 .sv-sync-judgment--flawless { color: var(--sv-sync-link-hover); }
 .sv-sync-judgment--perfect { color: #fff568; }
 .sv-sync-judgment--great { color: var(--sv-sync-great); }
 .sv-sync-judgment--miss { color: var(--sv-sync-miss); }
+.sv-sync-judgment--no-answer { color: #ffd84a; }
 .sv-sync-judgment--flash { animation: sv-sync-judgment-pop .6s cubic-bezier(.16, 1, .3, 1) both; }
+
+/* superstep couldn't be read: one box, as large while it tries again as before, so nothing under it moves. */
+.sv-sync-fault-box { display: grid; justify-items: center; align-content: center; min-height: 330px; padding: 30px 24px; border-radius: 14px; border: 1px dashed #333c55; text-align: center; }
+.sv-sync-fault-text { display: grid; justify-items: center; }
+.sv-sync-fault-text strong { margin-top: 14px; font: italic 800 21px/1.3 var(--sv-sync-font-display); color: #fff; }
+.sv-sync-fault-text p { margin: 6px 0 0; max-width: 470px; font-size: 15.5px; line-height: 1.5; color: var(--sv-sync-text-body); }
+.sv-sync-fault-box > .sv-sync-button { min-height: 44px; margin-top: 18px; }
+.sv-sync-fault-box > .sv-sync-fault-trying, .sv-sync-fault-box > .sv-sync-fault-trying:hover { border-color: transparent; background: none; color: var(--sv-sync-text-body); cursor: default; }
+/* With the songs of an earlier sync under it, the same is one line. */
+.sv-sync-fault-line { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 14px; padding: 14px 18px; border-radius: 13px; border: 1px solid #5a2529; background: #1b1013; font-size: 15.5px; line-height: 1.45; }
+.sv-sync-fault-line--no-answer { border-color: #57491c; background: #191609; }
+.sv-sync-fault-line-text { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 14px; flex: 1; min-width: 220px; }
+.sv-sync-fault-line-text p { flex: 1; min-width: 220px; margin: 0; color: var(--sv-sync-text); }
+.sv-sync-fault-line-text b { color: #fff; font-weight: 600; }
+.sv-sync-fault-line > .sv-sync-fault-trying, .sv-sync-fault-line > .sv-sync-fault-trying:hover { border-color: transparent; background: none; color: var(--sv-sync-text-body); cursor: default; }
 
 /* ---------- Counters, filters and song list ---------- */
 /* A minimal row: the number in the status colour, a muted label, a thin divider; the chosen one is underlined. */
@@ -433,7 +454,7 @@
 .sv-sync-level--missing { border: 1.5px dashed var(--sv-sync-border-strong); color: #7a85a6; background: transparent; }
 .sv-sync-song-row > .sv-sync-confirm { grid-column: 1 / -1; }
 .sv-sync-song-status { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-width: 0; }
-.sv-sync-status-actions { display: flex; flex-wrap: wrap; gap: 4px 10px; }
+.sv-sync-status-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; }
 .sv-sync-song-step { display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; color: #9fdcff; font-weight: 600; }
 .sv-sync-step-dots { display: flex; gap: 4px; }
 .sv-sync-step-dots i { width: 22px; height: 5px; border-radius: 2px; transform: skewX(-14deg); background: #222838; border: 1px solid #2e3650; }
@@ -483,6 +504,7 @@
 .sv-sync-meter-block--on { background: linear-gradient(#fff8, var(--sv-sync-difficulty) 40%); border-color: var(--sv-sync-difficulty); }
 .sv-sync-facts { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 8px 12px; margin: 0; align-items: center; font-size: 14px; color: var(--sv-sync-text-body); }
 .sv-sync-facts dt { color: var(--sv-sync-text-subtle); }
+.sv-sync-facts dt:has(+ dd > .sv-sync-timeline-names) { align-self: start; }
 .sv-sync-facts dd { margin: 0; min-width: 0; }
 .sv-sync-facts--boxed { grid-template-columns: 130px minmax(0, 1fr); gap: 6px 14px; padding: 12px 14px; border-radius: 10px; background: #0b0e16; border: 1px solid var(--sv-sync-border-soft); font-size: 14.5px; line-height: 1.5; }
 .sv-sync-drawer .sv-sync-facts--boxed { grid-template-columns: 96px minmax(0, 1fr); font-size: 13.5px; }
@@ -657,10 +679,21 @@
 .sv-sync-party-folder-needs-you { color: var(--sv-sync-gold); }
 .sv-sync-party-folder-meta { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; margin-left: auto; text-align: right; }
 .sv-sync-party-folder-ends { font-size: 12px; font-weight: 600; color: #ffd84a; white-space: nowrap; }
+.sv-sync-own-steps { flex: 1 1 100%; min-width: 0; display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; margin: 2px 0 4px; padding: 9px 13px; border-radius: 10px; border: 1px solid #57407a; background: #171322; font-size: 13.5px; line-height: 1.45; color: #d5cbe6; }
+.sv-sync-own-steps b { color: #fff; font-weight: 600; }
+.sv-sync-own-steps > svg { flex: none; color: #d49bff; }
+.sv-sync-own-steps-text { flex: 1 1 260px; min-width: 0; overflow-wrap: anywhere; }
+.sv-sync-own-steps-songs { flex: 1 0 100%; display: grid; margin: 4px 0 0; padding: 0; list-style: none; }
+.sv-sync-own-steps-songs li { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; min-height: 38px; border-top: 1px solid #33294a; }
+.sv-sync-own-steps-songs li > bdi { min-width: 0; overflow-wrap: anywhere; }
+.sv-sync-own-steps-songs li > .sv-sync-link-button { margin-left: auto; }
+.sv-sync-own-steps .sv-sync-confirm { flex: 1 1 100%; min-width: 0; margin-bottom: 8px; }
+.sv-sync-own-steps .sv-sync-confirm .sv-sync-row { flex-wrap: wrap; }
 .sv-sync-name-rule.sv-sync-name-rule--party { border-color: rgba(255, 50, 248, 0.35); }
 .sv-sync-name-rule { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: center; padding: 18px; border-radius: 16px; background: var(--sv-sync-panel-raised); border: 1px solid var(--sv-sync-border); }
 
 /* ---------- Activity ---------- */
+.sv-sync-timeline-names { margin: 0; padding: 0; list-style: none; }
 .sv-sync-copied { display: inline-flex; align-items: center; gap: 8px; color: var(--sv-sync-great); font-size: 13px; font-weight: 600; }
 .sv-sync-timeline { position: relative; display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .sv-sync-timeline-day { margin: 14px 0 4px; font: italic 800 12px/1 var(--sv-sync-font-display); font-stretch: 120%; letter-spacing: .16em; color: var(--sv-sync-text-subtle); text-transform: uppercase; }
@@ -675,6 +708,7 @@
 .sv-sync-timeline-caret { color: var(--sv-sync-text-subtle); transition: transform .15s; }
 .sv-sync-timeline-entry--open .sv-sync-timeline-caret { transform: rotate(90deg); }
 .sv-sync-timeline-details { padding: 0 14px 14px 64px; }
+.sv-sync-timeline-details .sv-sync-facts--boxed { grid-template-columns: 150px minmax(0, 1fr); }
 
 /* ---------- Desktop extras ---------- */
 .sv-sync-sign-in { display: flex; flex-direction: column; align-items: center; gap: 14px; max-width: 520px; margin: 0 auto; padding: 28px; text-align: center; }
@@ -796,7 +830,7 @@
 /* ---------- Neon layer: the soft glows the v3 design writes into its rules ---------- */
 .sv-sync-button { box-shadow: inset 0 1px 0 #fff8, 0 0 18px rgba(236, 203, 5, .3); }
 .sv-sync-button--go { box-shadow: inset 0 1px 0 #fff8, 0 0 16px rgba(164, 255, 0, .3); }
-.sv-sync-button--ghost, .sv-sync-root a.sv-sync-button--ghost, .sv-sync-button--danger { box-shadow: none; }
+.sv-sync-button--ghost, .sv-sync-root a.sv-sync-button--ghost, .sv-sync-button--danger, .sv-sync-button--try-again { box-shadow: none; }
 .sv-sync-meter-block--on { box-shadow: 0 0 5px var(--sv-sync-difficulty); }
 .sv-sync-dialog { box-shadow: 0 30px 80px rgba(0, 0, 0, .7), 0 0 40px rgba(28, 216, 255, .12); }
 .sv-sync-token-count b { text-shadow: 0 0 14px rgba(255, 198, 0, .6), 0 2px 0 #4a3500; }
@@ -852,6 +886,13 @@
   .sv-sync-top-bar--desktop .sv-sync-now-button { grid-column: auto; grid-row: auto; }
   .sv-sync-background-sync { grid-column: 1 / -1; }
   .sv-sync-home-grid--with-drawer { grid-template-columns: minmax(0, 1fr); }
+}
+/* The app's smallest window is 640 high: one row and a thin second line leave room for the box about superstep. The
+   folder path stands in the side menu, and Music and addons has its own screen there. */
+@media (max-width: 999px) {
+  .sv-sync-top-bar--desktop { grid-template-columns: minmax(0, 1fr) auto auto; row-gap: 10px; padding: 14px 18px 8px; }
+  .sv-sync-top-bar--desktop .sv-sync-top-bar-folder, .sv-sync-top-bar--desktop .sv-sync-top-bar-audio, .sv-sync-top-bar--desktop .sv-sync-background-sync > span { display: none; }
+  .sv-sync-top-bar--desktop .sv-sync-background-sync { order: 1; min-height: 36px; padding-top: 8px; }
 }
 @media (max-width: 860px) {
   .sv-sync-connect-panel { grid-template-columns: minmax(0, 1fr); }
@@ -989,6 +1030,7 @@
 .sv-sync-root a.sv-sync-green-pill, .sv-sync-root a.sv-sync-green-pill:hover, .sv-sync-green-pill:hover { color: #0b1400; }
 .sv-sync-green-pill:hover { filter: brightness(1.06); }
 .sv-sync-green-pill:disabled { filter: none; opacity: .85; cursor: default; }
+.sv-sync-green-pill.sv-sync-now-button--off { opacity: 1; background: #232a3d; color: var(--sv-sync-text-subtle); box-shadow: none; }
 /* Busy is not "unavailable": the pill keeps its full colour while its loader runs. */
 .sv-sync-green-pill[aria-busy="true"] { opacity: 1; }
 .sv-sync-green-pill:focus-visible { outline: 3px solid var(--sv-sync-focus); outline-offset: 3px; }
@@ -1051,6 +1093,7 @@
   .sv-sync-judgment-panel { gap: 12px 16px; overflow: hidden; }
   .sv-sync-judgment-panel > .sv-sync-judgment { font-size: 34px; flex-basis: 100%; }
   .sv-sync-judgment-panel > .sv-sync-judgment-text { min-width: 0; flex-basis: 100%; }
+  .sv-sync-own-steps-text { flex-basis: 170px; }
   .sv-sync-counter-tiles { display: grid; grid-template-columns: 1fr 1fr; row-gap: 10px; }
   .sv-sync-counter-tile, .sv-sync-counter-tile:first-child { padding: 4px 10px 4px 2px; }
   .sv-sync-counter-tile + .sv-sync-counter-tile { border-left: 0; }

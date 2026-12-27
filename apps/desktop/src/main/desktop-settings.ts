@@ -39,6 +39,8 @@ export interface DesktopSettings {
   updateSongIds: string[];
   /** The steps in the game when the player pressed "replace" or "remove", by song: the press is about those only. */
   pressedStepsKeysBySongId: Record<string, string>;
+  /** The same for "Use library version" on one party list's copy, by list and song. */
+  pressedPartyStepsKeysByListId: Record<string, Record<string, string>>;
   /** Newest last, at most MAX_ACTIVITY_EVENTS. */
   activity: ActivityLogEvent[];
   lastSyncAt: string | null;
@@ -67,6 +69,7 @@ export function buildDefaultSettings(): DesktopSettings {
     keepInGameSongIds: [],
     updateSongIds: [],
     pressedStepsKeysBySongId: {},
+    pressedPartyStepsKeysByListId: {},
     activity: [],
     lastSyncAt: null,
   };
@@ -103,17 +106,28 @@ export function parseSettings(value: unknown): DesktopSettings {
     keepInGameSongIds: getStrings(saved.keepInGameSongIds),
     updateSongIds: getStrings(saved.updateSongIds),
     pressedStepsKeysBySongId,
+    pressedPartyStepsKeysByListId: getStringsByKeyByKey(saved.pressedPartyStepsKeysByListId),
     activity: Array.isArray(saved.activity) ? (saved.activity as ActivityLogEvent[]).slice(-MAX_ACTIVITY_EVENTS) : [],
     lastSyncAt: typeof saved.lastSyncAt === 'string' ? saved.lastSyncAt : null,
   };
 }
 
 export function withActivity({ settings, events }: { settings: DesktopSettings; events: readonly ActivityLogEvent[] }): DesktopSettings {
-  return { ...settings, activity: [...settings.activity, ...events].slice(-MAX_ACTIVITY_EVENTS) };
+  return withLastActivity({ settings, activity: [...settings.activity, ...events] });
+}
+
+/** The settings with this Activity, without its oldest events when there are too many. */
+export function withLastActivity({ settings, activity }: { settings: DesktopSettings; activity: readonly ActivityLogEvent[] }): DesktopSettings {
+  return { ...settings, activity: activity.slice(-MAX_ACTIVITY_EVENTS) };
 }
 
 function isSavedGame(value: unknown): value is DesktopSettings['game'] {
   return typeof value === 'object' && value !== null && typeof (value as Record<string, unknown>).songsFolderPath === 'string' && typeof (value as Record<string, unknown>).gameName === 'string';
+}
+
+function getStringsByKeyByKey(value: unknown): Record<string, Record<string, string>> {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return {};
+  return Object.fromEntries(Object.entries(value).map(([key, stringsByKey]) => [key, getStringsByKey(stringsByKey)]));
 }
 
 function getStringsByKey(value: unknown): Record<string, string> {

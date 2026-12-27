@@ -38,6 +38,9 @@ const ACTIVITY_KIND_DISPLAYS: Readonly<Record<ActivityKind, ActivityKindDisplay>
   'generating': { iconName: 'sparkle', toneClassName: 'sv-sync-tone--syncing', filter: 'made' },
   'generated': { iconName: 'sparkle', toneClassName: 'sv-sync-tone--synced', filter: 'made' },
   'generate-failed': { iconName: 'close', toneClassName: 'sv-sync-tone--different-edit', filter: 'made' },
+  'could-not-sync': { iconName: 'close', toneClassName: 'sv-sync-tone--could-not-sync', filter: 'skipped' },
+  'no-answer': { iconName: 'no-signal', toneClassName: 'sv-sync-tone--no-answer', filter: 'skipped' },
+  'our-error': { iconName: 'close', toneClassName: 'sv-sync-tone--could-not-sync', filter: 'skipped' },
   'generate-cancelled': { iconName: 'close', toneClassName: 'sv-sync-tone--removed-from-library', filter: 'made' },
 };
 
@@ -125,10 +128,10 @@ function ActivityEntry({ entry, isOpen, onToggle }: { entry: ActivityEntryView; 
       {isOpen && (
         <div id={detailsId} className="sv-sync-timeline-details">
           <dl className="sv-sync-facts sv-sync-facts--boxed">
-            {entry.details.map((detail) => (
-              <Fragment key={detail.label}>
+            {entry.details.map((detail, index) => (
+              <Fragment key={`${detail.label}-${String(index)}`}>
                 <dt>{detail.label}</dt>
-                <dd dir="auto">{detail.value}</dd>
+                <dd dir="auto">{detail.value}{detail.names && <ul className="sv-sync-timeline-names">{detail.names.map((name, nameIndex) => <li key={`${name}-${String(nameIndex)}`} dir="auto">{name}</li>)}</ul>}</dd>
               </Fragment>
             ))}
           </dl>

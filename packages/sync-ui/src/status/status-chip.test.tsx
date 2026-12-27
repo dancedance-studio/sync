@@ -1,6 +1,6 @@
 import { render } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { SONG_STATUS_DISPLAYS, SONG_STATUSES, getSongStatusActions } from './song-status';
+import { SONG_STATUS_DISPLAYS, SONG_STATUSES, getSongStatusActions, getStatusActionLabel } from './song-status';
 import { StatusChip } from './status-chip';
 
 describe('StatusChip', () => {
@@ -12,9 +12,9 @@ describe('StatusChip', () => {
     expect(chip?.className).toContain(`sv-sync-tone--${status}`);
   });
 
-  it('has exactly the seven statuses of the plan, each with its own word', () => {
+  it('has exactly the seven statuses of the plan and the one of a sync that went wrong, each with its own word', () => {
     const labels = SONG_STATUSES.map((status) => SONG_STATUS_DISPLAYS[status].label);
-    expect(labels).toEqual(['Synced', 'Syncing…', 'Needs audio', 'Different edit', 'Update available', 'You edited this', 'Removed from library']);
+    expect(labels).toEqual(['Synced', 'Syncing…', 'Couldn’t sync', 'Needs audio', 'Different edit', 'Update available', 'You edited this', 'Removed from library']);
   });
 
   it('shows the four-arrow loader only for Syncing…, and nothing spins', () => {
@@ -33,5 +33,7 @@ describe('getSongStatusActions', () => {
     expect(getSongStatusActions('you-edited-this')).toEqual(['keep-mine', 'replace-with-dancedance']);
     expect(getSongStatusActions('removed-from-library')).toEqual(['remove-from-game', 'keep-in-game']);
     expect(getSongStatusActions('synced')).toEqual([]);
+    expect(getSongStatusActions('could-not-sync').map((action) => getStatusActionLabel({ status: 'could-not-sync', action }))).toEqual(['Try again']);
+    expect(getStatusActionLabel({ status: 'needs-audio', action: 'choose-audio' })).toBe('Choose audio…');
   });
 });

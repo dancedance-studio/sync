@@ -13,11 +13,14 @@ export type SongsFolderFailure = 'disk-full' | 'locked' | 'not-found' | 'already
 
 export class SongsFolderError extends Error {
   readonly failure: SongsFolderFailure;
+  /** For a full disk: the drive of the folder that couldn't be written, like "C:"; null where nobody can know it (the browser, a network folder). */
+  readonly driveName: string | null;
 
-  constructor({ failure, message }: { failure: SongsFolderFailure; message: string }) {
+  constructor({ failure, message, driveName = null }: { failure: SongsFolderFailure; message: string; driveName?: string | null }) {
     super(message);
     this.name = 'SongsFolderError';
     this.failure = failure;
+    this.driveName = driveName;
   }
 }
 

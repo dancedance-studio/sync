@@ -1,22 +1,27 @@
 import { Menu, nativeImage, Tray, type NativeImage } from 'electron';
-import type { TrayStatus } from '@dancedance/sync-ui';
+import { SYNC_FAULT_TITLES, type TrayStatus } from '@dancedance/sync-ui';
 import { APP_DISPLAY_NAME } from '../shared/app-name';
 import { buildTrayMenuTemplate, getTrayStatusLine, type TrayActions, type TrayView } from './tray-menu';
 
 const ICON_SIZE = 16;
 /** "2 min ago" moves on by itself, so the menu is checked once a minute. */
 const MENU_REFRESH_MILLISECONDS = 60_000;
-/** Lime when synced, blue while syncing, gold when songs need the player, grey when paused (as the status chips). */
+const NEEDS_ATTENTION_COLOR = [255, 198, 0] as const;
+/** Lime when synced, blue while syncing, gold when songs need the player or superstep couldn't be read, grey when paused (as the status chips). */
 const COLORS_BY_STATUS: Readonly<Record<TrayStatus, readonly [number, number, number]>> = {
   synced: [164, 255, 0],
   syncing: [52, 191, 255],
-  'needs-attention': [255, 198, 0],
+  'needs-attention': NEEDS_ATTENTION_COLOR,
+  'no-answer': NEEDS_ATTENTION_COLOR,
+  'our-error': NEEDS_ATTENTION_COLOR,
   paused: [200, 200, 200],
 };
 const TOOLTIPS_BY_STATUS: Readonly<Record<TrayStatus, string>> = {
   synced: `${APP_DISPLAY_NAME} · everything is in your game`,
   syncing: `${APP_DISPLAY_NAME} · syncing…`,
   'needs-attention': `${APP_DISPLAY_NAME} · some songs need you`,
+  'no-answer': `${APP_DISPLAY_NAME} · ${SYNC_FAULT_TITLES['no-answer']}`,
+  'our-error': `${APP_DISPLAY_NAME} · ${SYNC_FAULT_TITLES['our-error']}`,
   paused: `${APP_DISPLAY_NAME} · paused`,
 };
 
@@ -39,13 +44,14 @@ function buildArrowIcon(status: TrayStatus): NativeImage {
 export class SyncTray {
   private readonly tray: Tray;
   private readonly actions: TrayActions;
-  private view: TrayView = { status: 'synced', lastSyncAt: null };
+  /** Until the controller says more: nobody knows yet whether the songs are synced. */
+  private view: TrayView = { status: 'syncing', lastSyncAt: null };
   private shownStatus: TrayStatus | null = null;
   private shownStatusLine: string | null = null;
 
   constructor(actions: TrayActions) {
     this.actions = actions;
-    this.tray = new Tray(buildArrowIcon('synced'));
+    this.tray = new Tray(buildArrowIcon('syncing'));
     this.tray.on('click', actions.onOpen);
     this.show(this.view);
     setInterval(() => { this.show(this.view); }, MENU_REFRESH_MILLISECONDS).unref();

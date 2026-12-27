@@ -95,6 +95,25 @@ describe('a sync that was cut off while it updated a song', () => {
     expect(await game.listFolder(SONG_FOLDER)).toEqual(['.dancedance.json', 'banner.png', 'music.ogg', 'Night Drive.ssc']);
   });
 
+  it('keeps the only steps when they can’t get their name at once, and names them at the sync after that', async () => {
+    const game = await buildGameWithNightDrive();
+    game.library.songs = [NEW_NIGHT_DRIVE];
+    await syncUntilCutOff({ game, moment: 'after', operation: 'removeFile', path: STEPS });
+    const { songsFolder } = game;
+    const rename = songsFolder.rename.bind(songsFolder);
+    songsFolder.rename = () => {
+      songsFolder.rename = rename;
+      return Promise.reject(new SongsFolderError({ failure: 'locked', message: 'in use' }));
+    };
+    await game.sync();
+    expect(await songsFolder.readText([...SONG_FOLDER, 'Night Drive.ssc.dancedance-new'])).toContain('#VERSIONTAG:v2;');
+    const outcome = await game.sync();
+    expect(outcome.finalPlan.songPlans.map((songPlan) => songPlan.status)).toEqual(['synced']);
+    expect(await songsFolder.readText(STEPS)).toContain('#VERSIONTAG:v2;');
+    expect(await game.listFolder(SONG_FOLDER)).toEqual(['.dancedance.json', 'banner.png', 'music.ogg', 'Night Drive.ssc']);
+    expect(game.record.startedWrites).toBeUndefined();
+  });
+
   it('never overwrites steps the player put there since', async () => {
     const game = await buildGameWithNightDrive();
     game.library.songs = [NEW_NIGHT_DRIVE];

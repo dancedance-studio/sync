@@ -13,6 +13,7 @@ describe('bridge handlers', () => {
     const { controller, calls } = buildRecordingController();
     const handlers = buildBridgeHandlers(controller);
     await handlers.runSongAction({ librarySongId: 'song_7', action: 'choose-audio' });
+    await handlers.runPartyCopyAction({ partyListId: 'party_maya', librarySongId: 'song_7', action: 'replace-with-dancedance', extra: 'dropped' });
     await handlers.setLayout('by-genre');
     await handlers.setAddonEnabled({ addonId: 'indie.tapes', isEnabled: false });
     await handlers.setAddonOption({ addonId: 'indie.tapes', optionId: 'media', value: 'audio', extra: 'dropped' });
@@ -29,6 +30,7 @@ describe('bridge handlers', () => {
     await handlers.setStartWithWindows(false);
     expect(calls).toEqual([
       ['runSongAction', { librarySongId: 'song_7', action: 'choose-audio' }],
+      ['runPartyCopyAction', { partyListId: 'party_maya', librarySongId: 'song_7', action: 'replace-with-dancedance' }],
       ['setLayout', 'by-genre'],
       ['setAddonEnabled', { addonId: 'indie.tapes', isEnabled: false }],
       ['setAddonOption', { addonId: 'indie.tapes', optionId: 'media', value: 'audio' }],
@@ -49,6 +51,8 @@ describe('bridge handlers', () => {
   it.each([
     ['runSongAction', { librarySongId: 'song_7', action: 'delete-everything' }],
     ['runSongAction', { librarySongId: 42, action: 'sync' }],
+    ['runPartyCopyAction', { partyListId: 'party_maya', librarySongId: 'song_7', action: 'remove-from-game' }],
+    ['runPartyCopyAction', { librarySongId: 'song_7', action: 'replace-with-dancedance' }],
     ['setLayout', 'C:\\Windows'],
     ['setBackgroundSync', 'yes'],
     ['setStartWithWindows', 'on'],
