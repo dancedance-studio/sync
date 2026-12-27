@@ -84,7 +84,7 @@ export interface SyncOutcome {
  * One whole sync: read the library, check what is installed, find audio for the songs that need it, plan, carry the
  * plan out, and plan again to report every song's status. The website and the desktop app both run this.
  */
-export async function runSync({ ports, settings, onPhase }: { ports: SyncPorts; settings: SyncSettings; onPhase?: (phase: SyncPhase) => void }): Promise<SyncOutcome> {
+export async function runSync({ ports, settings: givenSettings, onPhase }: { ports: SyncPorts; settings: SyncSettings; onPhase?: (phase: SyncPhase) => void }): Promise<SyncOutcome> {
   onPhase?.({ kind: 'reading-library' });
   const [savedRecord, { librarySongs, partyLists, withdrawalsBySongId, wasWithdrawnListSent }] = await Promise.all([ports.recordStore.load(), fetchSongs(ports.library)]);
   const recoveredRecord = await recoverInterruptedWrites({ songsFolder: ports.songsFolder, isOnlySync: ports.isOnlySync === true, record: savedRecord });
@@ -98,6 +98,7 @@ export async function runSync({ ports, settings, onPhase }: { ports: SyncPorts; 
   if (record !== savedRecord) await ports.recordStore.save(record);
   const songs = { librarySongs, partyLists };
   const checks = await checkInstalledSongs({ songsFolder: ports.songsFolder, record });
+  const settings: SyncSettings = { ...givenSettings, choices: withStepsKeys({ choices: givenSettings.choices, checks }) };
   const partyFolderChecks = await checkPartyFolders({ songsFolder: ports.songsFolder, record });
   const songsNeedingAudio = getSongsNeedingAudio({ librarySongs, partyLists, checks, partyFolderChecks });
   const audioResultsBySongId = await findAudioForSongsThatNeedIt({ ports, settings, songsNeedingAudio, onPhase });
@@ -108,6 +109,12 @@ export async function runSync({ ports, settings, onPhase }: { ports: SyncPorts; 
   const finalPartyFolderChecks = await checkPartyFolders({ songsFolder: ports.songsFolder, record: result.record });
   const finalPlan = await buildPlan({ ports, settings, songs, record: result.record, checks: finalChecks, partyFolderChecks: finalPartyFolderChecks, audioResultsBySongId });
   return { librarySongs, partyLists, finalPlan, audioResultsBySongId, events: result.events, record: result.record, withdrawalsBySongId };
+}
+
+/** A press that came without its steps is about the ones at the start of the sync, never about an edit made during it. */
+function withStepsKeys({ choices, checks }: { choices: PlayerChoices; checks: readonly InstalledSongCheck[] }): PlayerChoices {
+  const currentStepsKeys = checks.flatMap(({ installedSong, stepsKey }) => (stepsKey === undefined ? [] : [[installedSong.librarySongId, stepsKey] as const]));
+  return { ...choices, stepsKeysBySongId: new Map([...currentStepsKeys, ...(choices.stepsKeysBySongId ?? [])]) };
 }
 
 interface FetchedSongs {

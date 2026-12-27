@@ -151,8 +151,8 @@ async function carryOutAction({ action, record, dependencies }: { action: SyncAc
   const installedSong = findInstalledSong({ record, librarySongId: action.librarySongId });
   if (!installedSong) throw new SongWriteError({ failure: 'other', message: 'Sync lost track of this song. Sync again.' });
   if (action.kind === 'update') return withSongInGroup({ record, installedSong: await updateSong({ dependencies, action, installedSong }) });
-  if (action.kind === 'move') return withSongInGroup({ record, installedSong: await moveSong({ dependencies, installedSong, to: action.to }) });
-  await removeSong({ songsFolder, installedSong });
+  if (action.kind === 'move') return withSongInGroup({ record, installedSong: await moveSong({ dependencies, installedSong, to: action.to, seenStepsKey: action.seenStepsKey }) });
+  await removeSong({ songsFolder, installedSong, seenStepsKey: action.seenStepsKey });
   return withoutInstalledSong({ record, librarySongId: action.librarySongId });
 }
 

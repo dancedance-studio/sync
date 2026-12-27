@@ -9,6 +9,8 @@ import type { SongMusicSource } from '../generators/song-music-source';
 import { getGroupName, getNewSongFolderName, type SongFolderNames } from '../layout/folder-layout';
 import { getPlayerGroupNames } from '../layout/player-groups';
 import { buildGeneratedSongMarkerText, getGeneratedSongFolderState } from '../ownership/generated-song-marker';
+import { getChartHash } from '../ownership/chart-hash';
+import { getStepsKey, readStepsHashes } from '../ownership/steps-key';
 import { findGeneratedSong, withGeneratedSong, type GeneratedSong } from '../ownership/generated-songs';
 import { withOwnedGroup, type InstalledSongsRecord } from '../ownership/installed-songs';
 import { SONG_FOLDER_MARKER_FILE_NAME } from '../ownership/song-folder-marker';
@@ -66,7 +68,8 @@ export interface WriteGeneratedSongOptions {
 
 /**
  * Checks a generator's song file and writes the song into "My generated songs" under Sync's own file names. Making the
- * same song again replaces the earlier version in the same folder. Throws GeneratorError when the song file is
+ * same song again replaces the earlier version in the same folder, unless the player edited its steps: then that folder
+ * stays and the new version goes beside it. Throws GeneratorError when the song file is
  * refused and SongWriteError when the song couldn't be written; either way the game is left as it was.
  */
 export async function writeGeneratedSong(options: WriteGeneratedSongOptions): Promise<GeneratedSongWriteResult> {
@@ -79,11 +82,21 @@ export async function writeGeneratedSong(options: WriteGeneratedSongOptions): Pr
 }
 
 async function writeCheckedSong({ options, checkedSsc, inPlaceOfLibrarySongId }: { options: WriteGeneratedSongOptions; checkedSsc: CheckedGeneratedSsc; inPlaceOfLibrarySongId: string | null }): Promise<GeneratedSongWriteResult> {
+  const replacedSong = await getReplaceableSong({ songsFolder: options.dependencies.songsFolder, record: options.record, songKey: getGeneratedSongKey(options.request.song) });
+  try {
+    return await writeSongAt({ options, checkedSsc, inPlaceOfLibrarySongId, replacedSong });
+  } catch (error) {
+    // The player edited the earlier version while the new one was being written: it is theirs now.
+    if (replacedSong && error instanceof SongWriteError && error.failure === 'not-ours') return writeSongAt({ options, checkedSsc, inPlaceOfLibrarySongId, replacedSong: null });
+    throw error;
+  }
+}
+
+async function writeSongAt({ options, checkedSsc, inPlaceOfLibrarySongId, replacedSong }: { options: WriteGeneratedSongOptions; checkedSsc: CheckedGeneratedSsc; inPlaceOfLibrarySongId: string | null; replacedSong: GeneratedSong | null }): Promise<GeneratedSongWriteResult> {
   const { dependencies, record, request } = options;
-  const replacedSong = await getReplaceableSong({ songsFolder: dependencies.songsFolder, record, songKey: getGeneratedSongKey(request.song) });
   const folderPath = replacedSong?.folderPath ?? (await chooseNewFolderPath({ songsFolder: dependencies.songsFolder, record, songNames: getGeneratedSongFolderNames({ headerText: checkedSsc.headerText, song: request.song, now: dependencies.getNow() }) }));
-  const generatedSong = { ...buildGeneratedSong({ dependencies, request, folderPath, inPlaceOfLibrarySongId }), levelsByDifficulty: getLevelsByDifficulty({ checkedSsc, difficulties: request.difficulties }) };
-  await writeSongFolder({ dependencies, request, checkedSsc, generatedSong, isReplacing: replacedSong !== null });
+  const newSong = { ...buildGeneratedSong({ dependencies, request, folderPath, inPlaceOfLibrarySongId }), levelsByDifficulty: getLevelsByDifficulty({ checkedSsc, difficulties: request.difficulties }) };
+  const generatedSong = { ...newSong, chartHashesByFileName: await writeSongFolder({ dependencies, request, checkedSsc, generatedSong: newSong, replacedSong }) };
   const recordWithSong = withGeneratedSong({ record, generatedSong });
   return { kind: 'written', record: withOwnedGroup({ record: recordWithSong, groupName: folderPath[0] ?? GENERATED_SONGS_GROUP_NAME }), generatedSong, wasReplaced: replacedSong !== null };
 }
@@ -97,11 +110,19 @@ function getLevelsByDifficulty({ checkedSsc, difficulties }: { checkedSsc: Check
   return levelsByDifficulty;
 }
 
-/** The earlier version of this song, when its folder is still the one Sync wrote; a folder the player replaced is left alone. */
+/** The earlier version of this song, when its folder is still the one Sync wrote; what the player replaced or edited is left alone. */
 async function getReplaceableSong({ songsFolder, record, songKey }: { songsFolder: SongsFolder; record: InstalledSongsRecord; songKey: string }): Promise<GeneratedSong | null> {
   const earlierSong = findGeneratedSong({ record, songKey });
   if (!earlierSong) return null;
-  return (await getGeneratedSongFolderState({ songsFolder, generatedSong: earlierSong })) === 'ours' ? earlierSong : null;
+  return (await isStillAsWritten({ songsFolder, generatedSong: earlierSong })) ? earlierSong : null;
+}
+
+/** Without saved hashes nobody can tell whether the steps were edited, so those count as edited. */
+async function isStillAsWritten({ songsFolder, generatedSong }: { songsFolder: SongsFolder; generatedSong: GeneratedSong }): Promise<boolean> {
+  const { chartHashesByFileName, folderPath } = generatedSong;
+  if (!chartHashesByFileName || (await getGeneratedSongFolderState({ songsFolder, generatedSong })) !== 'ours') return false;
+  const currentHashes = await readStepsHashes({ songsFolder, folderPath, writtenFileNames: Object.keys(chartHashesByFileName) });
+  return getStepsKey(currentHashes) === getStepsKey(chartHashesByFileName);
 }
 
 async function chooseNewFolderPath({ songsFolder, record, songNames }: { songsFolder: SongsFolder; record: InstalledSongsRecord; songNames: SongFolderNames }): Promise<SongsPath> {
@@ -115,17 +136,23 @@ function buildGeneratedSong({ dependencies, request, folderPath, inPlaceOfLibrar
   return { songKey: getGeneratedSongKey(song), song, generatorId: generator.id, generatorVersion: generator.version, generatorName: generator.name, difficulties: [...difficulties], installId: dependencies.createId(), folderPath, inPlaceOfLibrarySongId, source, generatedAt: dependencies.getNow() };
 }
 
-/** Everything goes into a hidden folder first and is renamed into place last, so the game never sees a half-written song. */
-async function writeSongFolder(options: { dependencies: GeneratedSongWriterDependencies; request: GeneratedSongRequest; checkedSsc: CheckedGeneratedSsc; generatedSong: GeneratedSong; isReplacing: boolean }): Promise<void> {
+/**
+ * Everything goes into a hidden folder first and is renamed into place last, so the game never sees a half-written
+ * song. Returns the hashes of the steps it wrote.
+ */
+async function writeSongFolder(options: { dependencies: GeneratedSongWriterDependencies; request: GeneratedSongRequest; checkedSsc: CheckedGeneratedSsc; generatedSong: GeneratedSong; replacedSong: GeneratedSong | null }): Promise<Record<string, string>> {
   const { dependencies: { songsFolder }, generatedSong } = options;
   const [groupName, folderName] = generatedSong.folderPath;
   if (groupName === undefined || folderName === undefined) throw new SongWriteError({ failure: 'other', message: 'A generated song can only be written as a group and a song folder. This is a bug in Sync; please report it.' });
   const temporaryPath = buildSongsPath(groupName, `${TEMPORARY_FOLDER_PREFIX}${generatedSong.installId}`);
   try {
     const fileNames = await writeSongFiles({ dependencies: options.dependencies, request: options.request, folder: temporaryPath });
-    await songsFolder.writeText({ path: [...temporaryPath, `${folderName}.ssc`], text: buildGeneratedSongSsc({ checkedSsc: options.checkedSsc, fileNames }) });
+    const sscFileName = `${folderName}.ssc`;
+    const sscText = buildGeneratedSongSsc({ checkedSsc: options.checkedSsc, fileNames });
+    await songsFolder.writeText({ path: [...temporaryPath, sscFileName], text: sscText });
     await songsFolder.writeText({ path: [...temporaryPath, SONG_FOLDER_MARKER_FILE_NAME], text: buildGeneratedSongMarkerText(generatedSong) });
-    await moveIntoPlace({ songsFolder, temporaryPath, generatedSong, isReplacing: options.isReplacing });
+    await moveIntoPlace({ songsFolder, temporaryPath, generatedSong, replacedSong: options.replacedSong });
+    return { [sscFileName]: getChartHash(sscText) };
   } catch (error) {
     await removeQuietly({ songsFolder, path: temporaryPath });
     throw toSongWriteError(error);
@@ -164,9 +191,10 @@ async function getPictureBytes({ dependencies, request, kind }: { dependencies: 
 }
 
 /** A replaced song is moved aside, not removed, until the new one is in place, so a failure puts it back. */
-async function moveIntoPlace({ songsFolder, temporaryPath, generatedSong, isReplacing }: { songsFolder: SongsFolder; temporaryPath: SongsPath; generatedSong: GeneratedSong; isReplacing: boolean }): Promise<void> {
+async function moveIntoPlace({ songsFolder, temporaryPath, generatedSong, replacedSong }: { songsFolder: SongsFolder; temporaryPath: SongsPath; generatedSong: GeneratedSong; replacedSong: GeneratedSong | null }): Promise<void> {
   const { folderPath } = generatedSong;
-  if (!isReplacing) return songsFolder.rename({ from: temporaryPath, to: folderPath });
+  if (!replacedSong) return songsFolder.rename({ from: temporaryPath, to: folderPath });
+  if (!(await isStillAsWritten({ songsFolder, generatedSong: replacedSong }))) throw new SongWriteError({ failure: 'not-ours', message: `${folderPath.join(' / ')} changed while syncing, so Sync left it alone. Sync again to see what to do.` });
   const replacedPath = buildSongsPath(...folderPath.slice(0, -1), `${REPLACED_FOLDER_PREFIX}${generatedSong.installId}`);
   await songsFolder.rename({ from: folderPath, to: replacedPath });
   try {

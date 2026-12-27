@@ -11,9 +11,15 @@ export function getOpenChoices({ choices, finalPlan }: { choices: PlayerChoices;
     const songPlan = songPlansById.get(id);
     return songPlan !== undefined && isOpen(songPlan);
   }));
+  // A press during the sync comes with a newer key than the outdated one, so it stays.
+  const isPressOutdated = ({ librarySongId, outdatedStepsKey }: SongPlan): boolean => outdatedStepsKey !== undefined && (choices.stepsKeysBySongId?.get(librarySongId) ?? outdatedStepsKey) === outdatedStepsKey;
+  const replaceEditedSongIds = getOpenIds(choices.replaceEditedSongIds, (songPlan) => isWaitingToReplaceEdits(songPlan) && !isPressOutdated(songPlan));
+  const removeFromGameSongIds = getOpenIds(choices.removeFromGameSongIds, (songPlan) => hasLeftTheLibrary(songPlan) && !isPressOutdated(songPlan));
+  const openStepsKeys = [...(choices.stepsKeysBySongId ?? [])].filter(([librarySongId]) => replaceEditedSongIds.has(librarySongId) || removeFromGameSongIds.has(librarySongId));
   return {
-    replaceEditedSongIds: getOpenIds(choices.replaceEditedSongIds, isWaitingToReplaceEdits),
-    removeFromGameSongIds: getOpenIds(choices.removeFromGameSongIds, hasLeftTheLibrary),
+    replaceEditedSongIds,
+    removeFromGameSongIds,
+    ...(choices.stepsKeysBySongId ? { stepsKeysBySongId: new Map(openStepsKeys) } : {}),
     // "Keep" lasts while the song is out of the library. Should it come back and leave again, Sync asks again.
     keepInGameSongIds: getOpenIds(choices.keepInGameSongIds ?? new Set(), hasLeftTheLibrary),
     updateSongIds: getOpenIds(choices.updateSongIds, (songPlan) => songPlan.status !== 'synced'),

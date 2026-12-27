@@ -37,6 +37,8 @@ export interface DesktopSettings {
   /** Songs that left the library and stay in the game because the player chose "Keep"; Sync asks no more about them. */
   keepInGameSongIds: string[];
   updateSongIds: string[];
+  /** The steps in the game when the player pressed "replace" or "remove", by song: the press is about those only. */
+  pressedStepsKeysBySongId: Record<string, string>;
   /** Newest last, at most MAX_ACTIVITY_EVENTS. */
   activity: ActivityLogEvent[];
   lastSyncAt: string | null;
@@ -64,6 +66,7 @@ export function buildDefaultSettings(): DesktopSettings {
     removeFromGameSongIds: [],
     keepInGameSongIds: [],
     updateSongIds: [],
+    pressedStepsKeysBySongId: {},
     activity: [],
     lastSyncAt: null,
   };
@@ -74,8 +77,9 @@ export function parseSettings(value: unknown): DesktopSettings {
   const defaults = buildDefaultSettings();
   if (typeof value !== 'object' || value === null) return defaults;
   const saved = value as Record<string, unknown>;
-  // Old choices to replace or remove a copy can't be told from done ones, so they go and the song's row asks again.
-  const hasCurrentChoices = typeof saved.version === 'number' && saved.version >= SETTINGS_VERSION;
+  // Older versions didn't save which steps a press to replace or remove was about. Those go, and the song's row asks again.
+  const pressedStepsKeysBySongId = getStringsByKey(saved.pressedStepsKeysBySongId);
+  const getPressedSongIds = (value: unknown): string[] => getStrings(value).filter((librarySongId) => librarySongId in pressedStepsKeysBySongId);
   return {
     ...defaults,
     game: isSavedGame(saved.game) ? saved.game : null,
@@ -94,10 +98,11 @@ export function parseSettings(value: unknown): DesktopSettings {
     dancedanceMusicUploadConsentedAt: typeof saved.dancedanceMusicUploadConsentedAt === 'string' ? saved.dancedanceMusicUploadConsentedAt : null,
     // A start command runs a program, so only one for an address on this computer is ever kept.
     startCommandsByBaseUrl: Object.fromEntries(Object.entries(getStringsByKey(saved.startCommandsByBaseUrl)).filter(([baseUrl]) => isOnThisComputer(baseUrl))),
-    replaceEditedSongIds: hasCurrentChoices ? getStrings(saved.replaceEditedSongIds) : [],
-    removeFromGameSongIds: hasCurrentChoices ? getStrings(saved.removeFromGameSongIds) : [],
+    replaceEditedSongIds: getPressedSongIds(saved.replaceEditedSongIds),
+    removeFromGameSongIds: getPressedSongIds(saved.removeFromGameSongIds),
     keepInGameSongIds: getStrings(saved.keepInGameSongIds),
     updateSongIds: getStrings(saved.updateSongIds),
+    pressedStepsKeysBySongId,
     activity: Array.isArray(saved.activity) ? (saved.activity as ActivityLogEvent[]).slice(-MAX_ACTIVITY_EVENTS) : [],
     lastSyncAt: typeof saved.lastSyncAt === 'string' ? saved.lastSyncAt : null,
   };

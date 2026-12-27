@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promis
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { buildSongFolderMarkerText, getChartHash, SONG_FOLDER_MARKER_FILE_NAME, type InstalledSong, type InstalledSongsRecord, type SongsPath, type StartedWrite } from '@dancedance/sync-core';
+import { buildSongFolderMarkerText, getChartHash, getStepsKey, SONG_FOLDER_MARKER_FILE_NAME, type InstalledSong, type InstalledSongsRecord, type SongsPath, type StartedWrite } from '@dancedance/sync-core';
 import { buildDefaultSettings, type DesktopSettings } from './desktop-settings';
 import { SyncController, type SyncControllerOptions } from './sync-controller';
 
@@ -21,6 +21,7 @@ const INSTALLED_SONG: InstalledSong = { librarySongId: SONG_ID, chartVersion: 'v
 let workFolder: string;
 let copiedText = '';
 let librarySongs: unknown[];
+let isGameRunning: boolean;
 /** The versions the team hid or removed; null: a site from before that list. */
 let withdrawnSongIds: { songIds: string[]; removedForGoodSongIds?: string[] } | null;
 
@@ -28,6 +29,7 @@ beforeEach(async () => {
   workFolder = await mkdtemp(path.join(os.tmpdir(), 'dancedance-controller-'));
   librarySongs = [LIBRARY_SONG];
   withdrawnSongIds = null;
+  isGameRunning = false;
   vi.stubGlobal('fetch', (url: string) => Promise.resolve(answerLikeTheSite(new URL(url).pathname)));
   const record: InstalledSongsRecord = { version: 1, installedSongs: [INSTALLED_SONG], ownedGroupNames: ['superstep'] };
   await writeSongFile({ fileName: 'Night Drive.ssc', text: LIBRARY_STEPS });
@@ -80,7 +82,7 @@ async function startController(): Promise<SyncController> {
     dataFolder: path.join(workFolder, 'data'), appDataFolder: workFolder, siteUrl: 'https://site.test', appVersion: '0.0.0', computerName: 'PC', systemName: 'Windows 11',
     tokenStore: { load: () => Promise.resolve('device-token') }, pairedBrowserStore: { load: () => Promise.resolve([]), save: () => Promise.resolve() }, bridgeOrigins: [], audioBridge: {}, appUpdater: null,
     startWithWindows: { command: null, apply: () => undefined }, readInstallerChoices: () => Promise.resolve(null),
-    services: { isGameRunning: () => Promise.resolve(false), writeClipboard: (text: string) => { copiedText = text; return Promise.resolve(); } }, onStateChange: () => undefined, logSupportLine: () => undefined,
+    services: { isGameRunning: () => Promise.resolve(isGameRunning), writeClipboard: (text: string) => { copiedText = text; return Promise.resolve(); } }, onStateChange: () => undefined, logSupportLine: () => undefined,
   };
   const controller = new SyncController(options as unknown as SyncControllerOptions);
   await controller.initialize();
@@ -114,10 +116,23 @@ describe('“Use library version”', () => {
   });
 
   it('that this version saved is still there after a second start', async () => {
-    await saveSettings({ replaceEditedSongIds: [SONG_ID] });
+    await saveSettings({ replaceEditedSongIds: [SONG_ID], pressedStepsKeysBySongId: { [SONG_ID]: getStepsKey({ 'Night Drive.ssc': getChartHash('the player’s own steps') }) } });
     await writeSongFile({ fileName: 'Night Drive.ssc', text: 'the player’s own steps' });
     await (await startController()).syncNow();
     expect(await readSteps()).toContain('#TITLE:Night Drive;');
+  });
+
+  it('pressed while StepMania runs is about the steps of then: an edit made before the next sync stays', async () => {
+    await writeSongFile({ fileName: 'Night Drive.ssc', text: 'the edit the press is about' });
+    const controller = await startController();
+    isGameRunning = true;
+    await controller.runSongAction({ librarySongId: SONG_ID, action: 'replace-with-dancedance' });
+    await writeSongFile({ fileName: 'Night Drive.ssc', text: 'the player’s newer edit' });
+    isGameRunning = false;
+    await controller.syncNow();
+    expect(await readSteps()).toBe('the player’s newer edit');
+    expect((await controller.getState()).songs[0]?.status).toBe('you-edited-this');
+    expect(await readSettings()).toMatchObject({ replaceEditedSongIds: [], pressedStepsKeysBySongId: {} });
   });
 });
 

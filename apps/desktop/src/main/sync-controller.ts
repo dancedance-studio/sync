@@ -5,7 +5,9 @@ import {
   buildComputerSongReports,
   buildEmptyInstalledSongsRecord,
   buildInstalledAddon,
+  checkInstalledSong,
   fetchAddonManifest,
+  findInstalledSong,
   findSameLibrarySong,
   getAddonBaseUrl,
   getGeneratedSongs,
@@ -370,7 +372,7 @@ export class SyncController implements Omit<DesktopSyncBridge, 'onState'> {
       this.musicSources.register(filePath);
       await this.saveSettings({ ...this.settings, pickedFilePathsBySongId: { ...this.settings.pickedFilePathsBySongId, [librarySongId]: filePath } });
     } else {
-      await this.saveSettings(withSongChoice({ settings: this.settings, librarySongId, action }));
+      await this.saveSongChoice({ librarySongId, action });
     }
     await this.syncNow();
   }
@@ -703,8 +705,16 @@ export class SyncController implements Omit<DesktopSyncBridge, 'onState'> {
     if (result.kind === 'written') void this.reportComputerSongs();
     const replacedLibrarySongId = result.kind === 'written' ? result.generatedSong.inPlaceOfLibrarySongId : null;
     // The library song the player chose to replace leaves the game on the next sync, like a song removed from the library.
-    if (replacedLibrarySongId !== null) await this.saveSettings(withSongChoice({ settings: this.settings, librarySongId: replacedLibrarySongId, action: 'remove-from-game' }));
+    if (replacedLibrarySongId !== null) await this.saveSongChoice({ librarySongId: replacedLibrarySongId, action: 'remove-from-game' });
     return result;
+  }
+
+  /** Read at the press, not at the next sync: one that is running or StepMania can hold that up, and the player can edit meanwhile. */
+  private async saveSongChoice({ librarySongId, action }: { librarySongId: string; action: SongAction }): Promise<void> {
+    const installedSong = findInstalledSong({ record: this.record, librarySongId });
+    const check = installedSong && this.settings.game ? await checkInstalledSong({ songsFolder: this.buildSongsFolder(), installedSong }).catch(() => null) : null;
+    // Without steps that can be read the press is about none, so it never counts for steps that turn up later.
+    await this.saveSettings(withSongChoice({ settings: this.settings, librarySongId, action, stepsKey: check?.stepsKey ?? '' }));
   }
 
   private async fetchLibrarySongIdentities(): Promise<LibrarySongIdentity[]> {
@@ -987,25 +997,26 @@ function describeActivityEvent(event: ActivityLogEvent): string {
 }
 
 /** A choice on a song's row, remembered until a sync has acted on it. */
-function withSongChoice({ settings, librarySongId, action }: { settings: DesktopSettings; librarySongId: string; action: SongAction }): DesktopSettings {
+function withSongChoice({ settings, librarySongId, action, stepsKey }: { settings: DesktopSettings; librarySongId: string; action: SongAction; stepsKey: string }): DesktopSettings {
+  const pressedStepsKeysBySongId = { ...settings.pressedStepsKeysBySongId, [librarySongId]: stepsKey };
   const add = (ids: string[]) => [...ids.filter((id) => id !== librarySongId), librarySongId];
   const drop = (ids: string[]) => ids.filter((id) => id !== librarySongId);
   if (action === 'update') return { ...settings, updateSongIds: add(settings.updateSongIds) };
-  if (action === 'replace-with-dancedance') return { ...settings, replaceEditedSongIds: add(settings.replaceEditedSongIds) };
+  if (action === 'replace-with-dancedance') return { ...settings, pressedStepsKeysBySongId, replaceEditedSongIds: add(settings.replaceEditedSongIds) };
   if (action === 'keep-mine') return { ...settings, replaceEditedSongIds: drop(settings.replaceEditedSongIds) };
-  if (action === 'remove-from-game') return { ...settings, removeFromGameSongIds: add(settings.removeFromGameSongIds), keepInGameSongIds: drop(settings.keepInGameSongIds) };
+  if (action === 'remove-from-game') return { ...settings, pressedStepsKeysBySongId, removeFromGameSongIds: add(settings.removeFromGameSongIds), keepInGameSongIds: drop(settings.keepInGameSongIds) };
   if (action === 'keep-in-game') return { ...settings, removeFromGameSongIds: drop(settings.removeFromGameSongIds), keepInGameSongIds: add(settings.keepInGameSongIds) };
   return settings;
 }
 
 function buildPlayerChoices(settings: DesktopSettings): PlayerChoices {
-  return { replaceEditedSongIds: new Set(settings.replaceEditedSongIds), removeFromGameSongIds: new Set(settings.removeFromGameSongIds), keepInGameSongIds: new Set(settings.keepInGameSongIds), updateSongIds: new Set(settings.updateSongIds) };
+  return { replaceEditedSongIds: new Set(settings.replaceEditedSongIds), removeFromGameSongIds: new Set(settings.removeFromGameSongIds), keepInGameSongIds: new Set(settings.keepInGameSongIds), updateSongIds: new Set(settings.updateSongIds), stepsKeysBySongId: new Map(Object.entries(settings.pressedStepsKeysBySongId)) };
 }
 
 /** Once a sync has acted on a choice it is done, so it never repeats by surprise. */
 function withSettledChoices({ settings, outcome }: { settings: DesktopSettings; outcome: SyncOutcome }): DesktopSettings {
   const openChoices = getOpenChoices({ choices: buildPlayerChoices(settings), finalPlan: outcome.finalPlan });
-  return { ...settings, updateSongIds: [...openChoices.updateSongIds], replaceEditedSongIds: [...openChoices.replaceEditedSongIds], removeFromGameSongIds: [...openChoices.removeFromGameSongIds], keepInGameSongIds: [...(openChoices.keepInGameSongIds ?? [])] };
+  return { ...settings, updateSongIds: [...openChoices.updateSongIds], replaceEditedSongIds: [...openChoices.replaceEditedSongIds], removeFromGameSongIds: [...openChoices.removeFromGameSongIds], keepInGameSongIds: [...(openChoices.keepInGameSongIds ?? [])], pressedStepsKeysBySongId: Object.fromEntries(openChoices.stepsKeysBySongId ?? []) };
 }
 
 function delay(milliseconds: number): Promise<void> {

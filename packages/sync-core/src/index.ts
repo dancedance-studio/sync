@@ -18,6 +18,7 @@ export * from './layout/player-groups';
 export * from './layout/party-folder-names';
 export * from './ownership/party-folders';
 export * from './ownership/started-writes';
+export * from './ownership/steps-key';
 export type * from './planner/sync-plan-types';
 export * from './planner/sync-planner';
 export * from './planner/open-choices';
